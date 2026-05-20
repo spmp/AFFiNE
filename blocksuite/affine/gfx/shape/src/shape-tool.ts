@@ -8,7 +8,6 @@ import type { ShapeElementModel, ShapeName } from '@blocksuite/affine-model';
 import {
   COLLAPSIBLE_CONTAINER_SHAPES,
   DefaultTheme,
-  getShapeRadius,
   getShapeType,
   ShapeType,
   TextVerticalAlign,
