@@ -120,6 +120,28 @@ const READONLY_SYSTEM_COLUMN_NAMES = new Set([
   // column here (auto-managed exclusively by code, never by direct user
   // edit).
 ]);
+// A system column is known by its name *and* the type it is created with, so
+// a column the user happens to call "Note" or "Done date" stays theirs.
+const SYSTEM_COLUMN_TYPES: Record<string, string> = {
+  [TASK_HIERARCHY_LEVEL_COLUMN_NAME]: 'number',
+  [TASK_PARENT_IDENTIFIER_COLUMN_NAME]: 'rich-text',
+  [TASK_ANCESTOR_IDENTIFIERS_COLUMN_NAME]: 'rich-text',
+  [TASK_DONE_DATE_COLUMN_NAME]: 'date',
+  [TASK_NOTE_COLUMN_NAME]: 'note',
+  [TASK_NOTE_COLOR_COLUMN_NAME]: 'rich-text',
+};
+const isSystemColumn = (column: { name: string; type: string }, name: string) =>
+  column.name === name && SYSTEM_COLUMN_TYPES[name] === column.type;
+// For name lists that mix system columns with ones the user can rename.
+const matchesColumnName = (
+  column: { name: string; type: string },
+  names: Iterable<string>
+) => {
+  if (![...names].includes(column.name)) return false;
+  return (
+    !(column.name in SYSTEM_COLUMN_TYPES) || isSystemColumn(column, column.name)
+  );
+};
 
 const DEFAULT_TASK_STATUS_INHERITANCE = {
   done: 'require-all-subtasks-complete',
@@ -416,8 +438,8 @@ export class DatabaseBlockDataSource extends DataSourceBase {
   }
 
   getRowHierarchyLevel(rowId: string): number {
-    const column = this._model.props.columns.find(
-      column => column.name === TASK_HIERARCHY_LEVEL_COLUMN_NAME
+    const column = this._model.props.columns.find(column =>
+      isSystemColumn(column, TASK_HIERARCHY_LEVEL_COLUMN_NAME)
     );
     if (!column) {
       return 0;
@@ -672,7 +694,7 @@ export class DatabaseBlockDataSource extends DataSourceBase {
             ...(showDueDate ? [] : [this.getDueDateColumn()?.name]),
           ].filter((name): name is string => !!name);
     const columnIds = this._model.props.columns
-      .filter(column => namesToHide.includes(column.name))
+      .filter(column => matchesColumnName(column, namesToHide))
       .map(column => column.id);
     if (columnIds.length === 0) {
       return;
@@ -724,7 +746,7 @@ export class DatabaseBlockDataSource extends DataSourceBase {
       TASK_NOTE_COLOR_COLUMN_NAME,
     ]);
     const columnIds = this._model.props.columns
-      .filter(column => alwaysHiddenNames.has(column.name))
+      .filter(column => matchesColumnName(column, alwaysHiddenNames))
       .map(column => column.id);
     if (columnIds.length === 0) {
       return;
@@ -798,8 +820,8 @@ export class DatabaseBlockDataSource extends DataSourceBase {
       name: string,
       create: () => Omit<ColumnDataType, 'id'>
     ): string | undefined => {
-      const existing = this._model.props.columns.find(
-        column => column.name === name
+      const existing = this._model.props.columns.find(column =>
+        isSystemColumn(column, name)
       );
       if (existing) {
         return existing.id;
@@ -884,8 +906,8 @@ export class DatabaseBlockDataSource extends DataSourceBase {
   }
 
   getDoneDateColumn(): ColumnDataType | undefined {
-    return this._model.props.columns.find(
-      column => column.name === TASK_DONE_DATE_COLUMN_NAME
+    return this._model.props.columns.find(column =>
+      isSystemColumn(column, TASK_DONE_DATE_COLUMN_NAME)
     );
   }
 
@@ -1036,8 +1058,8 @@ export class DatabaseBlockDataSource extends DataSourceBase {
   }
 
   getNoteColumn(): ColumnDataType | undefined {
-    return this._model.props.columns.find(
-      column => column.name === TASK_NOTE_COLUMN_NAME
+    return this._model.props.columns.find(column =>
+      isSystemColumn(column, TASK_NOTE_COLUMN_NAME)
     );
   }
 
@@ -1114,8 +1136,8 @@ export class DatabaseBlockDataSource extends DataSourceBase {
   }
 
   getNoteColorColumn(): ColumnDataType | undefined {
-    return this._model.props.columns.find(
-      column => column.name === TASK_NOTE_COLOR_COLUMN_NAME
+    return this._model.props.columns.find(column =>
+      isSystemColumn(column, TASK_NOTE_COLOR_COLUMN_NAME)
     );
   }
 
@@ -1545,8 +1567,8 @@ export class DatabaseBlockDataSource extends DataSourceBase {
   }
 
   private getChildrenByParentRowId() {
-    const parentColumn = this._model.props.columns.find(
-      column => column.name === TASK_PARENT_IDENTIFIER_COLUMN_NAME
+    const parentColumn = this._model.props.columns.find(column =>
+      isSystemColumn(column, TASK_PARENT_IDENTIFIER_COLUMN_NAME)
     );
     if (!parentColumn) {
       return null;
@@ -1715,8 +1737,8 @@ export class DatabaseBlockDataSource extends DataSourceBase {
       return {};
     }
 
-    const parentColumn = this._model.props.columns.find(
-      column => column.name === TASK_PARENT_IDENTIFIER_COLUMN_NAME
+    const parentColumn = this._model.props.columns.find(column =>
+      isSystemColumn(column, TASK_PARENT_IDENTIFIER_COLUMN_NAME)
     );
     if (!parentColumn) {
       return {};
@@ -1940,7 +1962,7 @@ export class DatabaseBlockDataSource extends DataSourceBase {
     if (!result) {
       return false;
     }
-    return READONLY_SYSTEM_COLUMN_NAMES.has(result.column.name);
+    return matchesColumnName(result.column, READONLY_SYSTEM_COLUMN_NAMES);
   }
 
   findRowByTaskIdentity(taskIdentity: string): TaskIdentityRowLookup {
@@ -2765,8 +2787,8 @@ export class DatabaseBlockDataSource extends DataSourceBase {
     if (!model) {
       return { movingModels: [], movedRowIds: [], oldRootLevel: 0 };
     }
-    const levelColumn = this._model.props.columns.find(
-      column => column.name === TASK_HIERARCHY_LEVEL_COLUMN_NAME
+    const levelColumn = this._model.props.columns.find(column =>
+      isSystemColumn(column, TASK_HIERARCHY_LEVEL_COLUMN_NAME)
     );
     const children = this._model.children;
     const startIndex = children.findIndex(child => child.id === rowId);
@@ -2866,14 +2888,14 @@ export class DatabaseBlockDataSource extends DataSourceBase {
   }
 
   private recomputeHierarchyMetadataAfterMove(movedRowId: string) {
-    const levelColumn = this._model.props.columns.find(
-      column => column.name === TASK_HIERARCHY_LEVEL_COLUMN_NAME
+    const levelColumn = this._model.props.columns.find(column =>
+      isSystemColumn(column, TASK_HIERARCHY_LEVEL_COLUMN_NAME)
     );
-    const parentColumn = this._model.props.columns.find(
-      column => column.name === TASK_PARENT_IDENTIFIER_COLUMN_NAME
+    const parentColumn = this._model.props.columns.find(column =>
+      isSystemColumn(column, TASK_PARENT_IDENTIFIER_COLUMN_NAME)
     );
-    const ancestorColumn = this._model.props.columns.find(
-      column => column.name === TASK_ANCESTOR_IDENTIFIERS_COLUMN_NAME
+    const ancestorColumn = this._model.props.columns.find(column =>
+      isSystemColumn(column, TASK_ANCESTOR_IDENTIFIERS_COLUMN_NAME)
     );
     if (!levelColumn || !parentColumn || !ancestorColumn) {
       return;
@@ -2977,14 +2999,14 @@ export class DatabaseBlockDataSource extends DataSourceBase {
     updatedParents: Map<string, string | undefined>,
     updatedAncestors: Map<string, string>
   ) {
-    const levelColumn = this._model.props.columns.find(
-      column => column.name === TASK_HIERARCHY_LEVEL_COLUMN_NAME
+    const levelColumn = this._model.props.columns.find(column =>
+      isSystemColumn(column, TASK_HIERARCHY_LEVEL_COLUMN_NAME)
     );
-    const parentColumn = this._model.props.columns.find(
-      column => column.name === TASK_PARENT_IDENTIFIER_COLUMN_NAME
+    const parentColumn = this._model.props.columns.find(column =>
+      isSystemColumn(column, TASK_PARENT_IDENTIFIER_COLUMN_NAME)
     );
-    const ancestorColumn = this._model.props.columns.find(
-      column => column.name === TASK_ANCESTOR_IDENTIFIERS_COLUMN_NAME
+    const ancestorColumn = this._model.props.columns.find(column =>
+      isSystemColumn(column, TASK_ANCESTOR_IDENTIFIERS_COLUMN_NAME)
     );
     if (!levelColumn || !parentColumn || !ancestorColumn) {
       return;
