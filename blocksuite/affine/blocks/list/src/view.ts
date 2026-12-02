@@ -8,6 +8,7 @@ import { literal } from 'lit/static-html.js';
 import { effects } from './effects.js';
 import { ListKeymapExtension, ListTextKeymapExtension } from './list-keymap.js';
 import { ListMarkdownExtension } from './markdown.js';
+import { NumberedListOrderWatcher } from './numbered-list-order-watcher.js';
 
 export class ListViewExtension extends ViewExtensionProvider {
   override name = 'affine-list-block';
@@ -26,5 +27,9 @@ export class ListViewExtension extends ViewExtensionProvider {
       ListTextKeymapExtension,
       ListMarkdownExtension,
     ]);
+    // Previews mount a second std on the same doc: one watcher per doc.
+    if (!this.isPreview(context.scope)) {
+      context.register(NumberedListOrderWatcher);
+    }
   }
 }
