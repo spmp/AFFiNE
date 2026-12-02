@@ -1306,7 +1306,9 @@ export class DatabaseBlockDataSource extends DataSourceBase {
   getResolvedNoteColor(std: BlockStdScope, rowId: string): string | undefined {
     const color = this.getNoteColor(rowId);
     if (!color) return undefined;
-    return resolveColor(color, std.get(ThemeProvider).appTheme);
+    // `.value`, not `appTheme` (a peek): a row rendering this colour
+    // re-renders when the theme changes.
+    return resolveColor(color, std.get(ThemeProvider).app$.value);
   }
 
   /**

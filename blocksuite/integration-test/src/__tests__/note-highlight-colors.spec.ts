@@ -1,8 +1,16 @@
-import { noteRefBackgroundColors } from '@blocksuite/affine/blocks/note-ref';
+import {
+  insertNoteRefBlockCommand,
+  noteRefBackgroundColors,
+} from '@blocksuite/affine/blocks/note-ref';
+import { NoteDisplayMode } from '@blocksuite/affine/model';
 import { NOTE_HIGHLIGHT_BACKGROUND_COLORS } from '@blocksuite/affine/shared/theme';
 import { pickNoteColor } from '@blocksuite/affine-block-database-note-property';
 import { darkTheme, lightTheme } from '@toeverything/theme';
 import { describe, expect, test } from 'vitest';
+
+import { wait } from './utils/common.js';
+import { addNote } from './utils/edgeless.js';
+import { setupEditor } from './utils/setup.js';
 
 // F-35: note background colours are the text highlight background colours,
 // with separate light and dark values.
@@ -51,5 +59,51 @@ describe('note background colours come from the text highlight colours (F-35)', 
     );
     const all = ORDER.map(highlight);
     expect(pickNoteColor(std, source(all))).toEqual(highlight('Red'));
+  });
+});
+
+describe('a note background follows light/dark mode (F-35)', () => {
+  test('switching the theme recolours a note without touching it', async () => {
+    const cleanup = await setupEditor('page');
+    const root = document.documentElement;
+    const before = root.dataset.theme;
+    try {
+      root.dataset.theme = 'light';
+      const noteId = addNote(doc, {
+        xywh: '[0, 0, 400, 200]',
+        displayMode: NoteDisplayMode.EdgelessOnly,
+      });
+      const anchorNoteId = addNote(doc);
+      const anchor = doc.getBlock(anchorNoteId)!.model.children[0]!;
+      const [, result] = editor.std.command.exec(insertNoteRefBlockCommand, {
+        refBlockId: noteId,
+        place: 'after',
+        selectedModels: [anchor],
+      });
+      const refModel = doc.getModelById(result.insertedNoteRefBlockId)!;
+      doc.updateBlock(refModel, { backgroundOverride: highlight('Yellow') });
+      await wait(300);
+      const refEl = document.querySelector(
+        `affine-note-ref[data-block-id="${refModel.id}"]`
+      ) as HTMLElement;
+      const swatch = (css: string) => {
+        const probe = document.createElement('div');
+        probe.style.backgroundColor = css;
+        return probe.style.backgroundColor;
+      };
+      expect(refEl.style.backgroundColor).toBe(
+        swatch(highlight('Yellow').light)
+      );
+
+      root.dataset.theme = 'dark';
+      await wait(300);
+      expect(refEl.style.backgroundColor).toBe(
+        swatch(highlight('Yellow').dark)
+      );
+    } finally {
+      if (before === undefined) delete root.dataset.theme;
+      else root.dataset.theme = before;
+      await cleanup?.();
+    }
   });
 });
