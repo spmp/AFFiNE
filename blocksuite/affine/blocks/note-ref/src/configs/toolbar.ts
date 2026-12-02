@@ -1,9 +1,14 @@
 import { toast } from '@blocksuite/affine-components/toast';
 import { EditorChevronDown } from '@blocksuite/affine-components/toolbar';
-import { type Color, NoteRefBlockModel } from '@blocksuite/affine-model';
+import {
+  type Color,
+  NoteRefBlockModel,
+  resolveColor,
+} from '@blocksuite/affine-model';
 import {
   ActionPlacement,
   NoteMoveProvider,
+  ThemeProvider,
   type ToolbarAction,
   type ToolbarActionGroup,
   type ToolbarModuleConfig,
@@ -22,6 +27,7 @@ import type { ExtensionType } from '@blocksuite/store';
 import { cssVarV2 } from '@toeverything/theme/v2';
 import { html } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
+import { styleMap } from 'lit/directives/style-map.js';
 
 /**
  * Matches Frame's own "Frame Size" icon (`frame-toolbar.ts`'s private,
@@ -57,7 +63,7 @@ function BorderToggleIcon() {
 // which one you use, and regardless of how many other references exist.
 //
 // Rendered via `content()` + `<editor-menu-button>` (matching
-// `backgroundColorAction` below), not an imperative `createPopup(
+// `noteRefBackgroundColorAction` below), not an imperative `createPopup(
 // popupTargetFromElement(blockElement), ...)` call — an earlier version did
 // exactly that, anchoring the popup to the whole `affine-note-ref` block
 // element. Floating-ui's `computePosition` had no sensible way to place a
@@ -146,7 +152,7 @@ export const noteRefBackgroundColors: {
   })),
 ];
 
-const backgroundColorAction = {
+export const noteRefBackgroundColorAction = {
   id: 'c.background-color',
   label: 'Background Color',
   tooltip: 'Change background color',
@@ -158,6 +164,7 @@ const backgroundColorAction = {
     const model = ctx.getCurrentModelByType(NoteRefBlockModel);
     if (!model) return null;
 
+    const theme = ctx.std.get(ThemeProvider).app$.value;
     const setColor = (value: Color | undefined) => {
       ctx.store.updateBlock(model, { backgroundOverride: value });
     };
@@ -180,6 +187,14 @@ const backgroundColorAction = {
             c => c.name,
             c => html`
               <editor-menu-action @click=${() => setColor(c.value)}>
+                <affine-text-duotone-icon
+                  style=${styleMap({
+                    '--color': 'var(--affine-text-primary-color)',
+                    '--background': c.value
+                      ? resolveColor(c.value, theme)
+                      : 'transparent',
+                  })}
+                ></affine-text-duotone-icon>
                 <span class="label">${c.name}</span>
               </editor-menu-action>
             `
@@ -236,7 +251,7 @@ const builtinToolbarConfig = {
     // settings" for this reference, not conceptually distinct groups).
     {
       id: 'style',
-      actions: [renameAction, showBorderAction, backgroundColorAction],
+      actions: [renameAction, showBorderAction, noteRefBackgroundColorAction],
     } satisfies ToolbarActionGroup<ToolbarAction>,
     moveToAction,
     {
