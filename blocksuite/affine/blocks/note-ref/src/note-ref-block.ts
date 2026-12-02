@@ -1,6 +1,6 @@
 import { PageClipboard } from '@blocksuite/affine-block-root';
 import { ViewExtensionManagerIdentifier } from '@blocksuite/affine-ext-loader';
-import type { NoteRefBlockModel } from '@blocksuite/affine-model';
+import type { Color, NoteRefBlockModel } from '@blocksuite/affine-model';
 import { resolveColor } from '@blocksuite/affine-model';
 import { ThemeProvider } from '@blocksuite/affine-shared/services';
 import { ensureDocLoaded } from '@blocksuite/affine-shared/utils';
@@ -1343,11 +1343,58 @@ export class NoteRefBlockComponent extends BlockComponent<NoteRefBlockModel> {
     );
 
     this._disposables.add(() => {
+      this._noteColorWatch?.stop();
+      this._noteColorWatch = null;
       this._targetDocUnsubscribe?.();
       if (this._refreshDebounce) clearTimeout(this._refreshDebounce);
       this._rangeExcludeObserver?.disconnect();
       this._replacePreviewStore(null, null, null);
     });
+  }
+
+  /**
+   * Sets the note's colour: on the referenced note itself, so every
+   * reference to it (on any page) and a Journal Todo row attached to it
+   * follow, and on this reference for older readers of its own prop.
+   */
+  setNoteColor(color: Color | undefined) {
+    const canonical = this._getCanonical();
+    if (canonical) {
+      canonical.store.updateBlock(canonical, {
+        pageBackgroundOverride: color,
+      });
+    }
+    this.store.updateBlock(this.model, { backgroundOverride: color });
+  }
+
+  private _noteColorWatch: {
+    canonical: BlockModel;
+    stop: () => void;
+  } | null = null;
+
+  /** Re-renders when the referenced note's colour changes. */
+  private _watchNoteColor(canonical: BlockModel | null) {
+    if (this._noteColorWatch?.canonical === canonical) return;
+    this._noteColorWatch?.stop();
+    this._noteColorWatch = null;
+    const color$ = (
+      canonical?.props as
+        | {
+            pageBackgroundOverride$?: { subscribe(fn: () => void): () => void };
+          }
+        | undefined
+    )?.pageBackgroundOverride$;
+    if (!canonical || !color$) return;
+    let first = true;
+    const stop = color$.subscribe(() => {
+      // `subscribe` calls back at once; only later changes need a render.
+      if (first) {
+        first = false;
+        return;
+      }
+      this.requestUpdate();
+    });
+    this._noteColorWatch = { canonical, stop };
   }
 
   // `showBorder`/`backgroundOverride` style the *host* element itself
@@ -1358,15 +1405,19 @@ export class NoteRefBlockComponent extends BlockComponent<NoteRefBlockModel> {
   override updated() {
     const { showBorder, backgroundOverride } = this.model.props;
     this.dataset.showBorder = showBorder ? 'true' : 'false';
-    // `backgroundOverride` is a theme `Color` token (e.g. `{dark, light}`),
-    // never a resolved CSS string — resolving it once at creation time
-    // would bake in whichever scheme was active then, leaving every
-    // note-ref showing the *other* scheme's color after a theme switch.
-    // Resolved here, at render/update time, exactly like `note-block.ts`'s
-    // own `_pageBackgroundOverride`/`resolveColor` call for the canonical
-    // note's own background.
-    this.style.backgroundColor = backgroundOverride
-      ? resolveColor(backgroundOverride, this.std.get(ThemeProvider).appTheme)
+    // A note has one colour wherever it is shown: the referenced note's own
+    // `pageBackgroundOverride`, falling back to this reference's
+    // `backgroundOverride` (references made before the colour moved to the
+    // note). Both are theme `Color` tokens, resolved here so a light/dark
+    // switch recolours the note.
+    const canonical = this._getCanonical();
+    this._watchNoteColor(canonical);
+    const color = canonical
+      ? ((canonical.props as { pageBackgroundOverride?: Color })
+          .pageBackgroundOverride ?? backgroundOverride)
+      : backgroundOverride;
+    this.style.backgroundColor = color
+      ? resolveColor(color, this.std.get(ThemeProvider).appTheme)
       : '';
 
     // Re-checked after every re-render, not just from the doc-update

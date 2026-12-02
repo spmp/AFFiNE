@@ -1294,6 +1294,28 @@ export class DatabaseBlockDataSource extends DataSourceBase {
   }
 
   /**
+   * The colour of the row's attached note, read from the note itself, so
+   * the row follows a colour change made on any page. `null` when the note
+   * isn't loaded (its page isn't open) or is gone: the colour stored with
+   * the row is used then. Reads the prop's signal, so a signal-watching
+   * renderer re-renders on a change.
+   */
+  private _attachedNoteColor(
+    std: BlockStdScope,
+    rowId: string
+  ): Color | undefined | null {
+    const ref = this.getNoteRef(rowId);
+    if (!ref) return null;
+    const doc = std.workspace.getDoc(ref.refDocId);
+    if (!doc?.loaded) return null;
+    const note = doc.getStore({ id: doc.id }).getBlock(ref.refBlockId)?.model;
+    if (!note) return null;
+    return (
+      note.props as { pageBackgroundOverride$?: { value: Color | undefined } }
+    ).pageBackgroundOverride$?.value;
+  }
+
+  /**
    * Resolves the row's stored `Color` token to an actual CSS value using
    * the *current* theme — `getNoteColor` deliberately returns the raw,
    * unresolved token (see its own doc comment), so any renderer wanting an
@@ -1304,7 +1326,8 @@ export class DatabaseBlockDataSource extends DataSourceBase {
    * reasoning as `createNoteForRow` and friends above.
    */
   getResolvedNoteColor(std: BlockStdScope, rowId: string): string | undefined {
-    const color = this.getNoteColor(rowId);
+    const color =
+      this._attachedNoteColor(std, rowId) ?? this.getNoteColor(rowId);
     if (!color) return undefined;
     // `.value`, not `appTheme` (a peek): a row rendering this colour
     // re-renders when the theme changes.

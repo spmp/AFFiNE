@@ -29,6 +29,8 @@ import { html } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
+import { NoteRefBlockComponent } from '../note-ref-block';
+
 /**
  * Matches Frame's own "Frame Size" icon (`frame-toolbar.ts`'s private,
  * unexported `FrameSizeIcon`) — a plain rounded-rect outline reads as "this
@@ -165,8 +167,11 @@ export const noteRefBackgroundColorAction = {
     if (!model) return null;
 
     const theme = ctx.std.get(ThemeProvider).app$.value;
+    // On the note itself, so every copy of it follows (see setNoteColor).
     const setColor = (value: Color | undefined) => {
-      ctx.store.updateBlock(model, { backgroundOverride: value });
+      const block = ctx.getCurrentBlockByType(NoteRefBlockComponent);
+      if (block) block.setNoteColor(value);
+      else ctx.store.updateBlock(model, { backgroundOverride: value });
     };
 
     return html`
