@@ -25,7 +25,11 @@ import {
   Rect,
   type SerializedXYWH,
 } from '@blocksuite/global/gfx';
-import type { BlockComponent, EditorHost } from '@blocksuite/std';
+import {
+  BLOCK_ID_ATTR,
+  type BlockComponent,
+  type EditorHost,
+} from '@blocksuite/std';
 import type {
   BaseSelection,
   BlockModel,
@@ -173,11 +177,46 @@ export const getClosestNoteBlock = (
     : getHoveringNote(point);
 };
 
+/**
+ * A same-doc note reference renders the referenced note's blocks inline, in
+ * this std, so they can be dragged like any other block. Over that content,
+ * return the block under the pointer; over the reference's own padding
+ * above or below it (or for a cross-doc reference, whose content belongs to
+ * a nested std with its own drag handle), return null so the reference
+ * itself gets the handle.
+ */
+const getClosestBlockInNoteRef = (
+  block: BlockComponent,
+  pointer: Point
+): BlockComponent | null => {
+  if (block.model.flavour !== 'affine:note-ref') return null;
+
+  const inner = [
+    ...block.querySelectorAll<BlockComponent>(`[${BLOCK_ID_ATTR}]`),
+  ].filter(el => el.std === block.std);
+  if (inner.length === 0) return null;
+
+  const rects = inner.map(el => el.getBoundingClientRect());
+  const top = Math.min(...rects.map(r => r.top));
+  const bottom = Math.max(...rects.map(r => r.bottom));
+  const left = Math.min(...rects.map(r => r.left));
+  const right = Math.max(...rects.map(r => r.right));
+  if (pointer.y < top || pointer.y > bottom) return null;
+
+  const found = getClosestBlockComponentByPoint(pointer.clone(), {
+    container: block,
+    rect: new Rect(left, top, right, bottom),
+  }) as BlockComponent | null;
+  return found && found.std === block.std ? found : null;
+};
+
 export const getClosestBlockByPoint = (
   editorHost: EditorHost,
   rootComponent: BlockComponent,
   point: Point
 ) => {
+  // `getClosestBlockComponentByPoint` snaps `point.x` in place.
+  const pointer = point.clone();
   const closestNoteBlock = getClosestNoteBlock(
     editorHost,
     rootComponent,
@@ -210,6 +249,9 @@ export const getClosestBlockByPoint = (
   if (!closestBlock || !!closestBlock.closest('.surface-ref-note-portal')) {
     return null;
   }
+
+  const nested = getClosestBlockInNoteRef(closestBlock, pointer);
+  if (nested) return nested;
 
   if (matchModels(closestBlock.model, [ParagraphBlockModel])) {
     const callout =
