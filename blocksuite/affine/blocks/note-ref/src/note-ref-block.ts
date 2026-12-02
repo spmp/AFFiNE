@@ -1336,6 +1336,12 @@ export class NoteRefBlockComponent extends BlockComponent<NoteRefBlockModel> {
       })
     );
 
+    // `updated()` resolves the background against the app theme, so re-run
+    // it when the theme changes, not only when the props do.
+    this._disposables.add(
+      this.std.get(ThemeProvider).app$.subscribe(() => this.requestUpdate())
+    );
+
     this._disposables.add(() => {
       this._targetDocUnsubscribe?.();
       if (this._refreshDebounce) clearTimeout(this._refreshDebounce);
