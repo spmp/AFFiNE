@@ -1,6 +1,6 @@
 import { toast } from '@blocksuite/affine-components/toast';
 import { EditorChevronDown } from '@blocksuite/affine-components/toolbar';
-import { NoteRefBlockModel } from '@blocksuite/affine-model';
+import { type Color, NoteRefBlockModel } from '@blocksuite/affine-model';
 import {
   ActionPlacement,
   NoteMoveProvider,
@@ -9,6 +9,7 @@ import {
   type ToolbarModuleConfig,
   ToolbarModuleExtension,
 } from '@blocksuite/affine-shared/services';
+import { NOTE_HIGHLIGHT_BACKGROUND_COLORS } from '@blocksuite/affine-shared/theme';
 import { stopPropagation } from '@blocksuite/affine-shared/utils';
 import {
   DeleteIcon,
@@ -101,8 +102,9 @@ const renameAction = {
         `}
       >
         <input
-          style="padding: 8px 12px; border: none; outline: none; width: 220px; font: inherit; background: ${cssVarV2
-            .layer.background.overlayPanel};"
+          style="padding: 8px 12px; border: none; outline: none; width: 220px; font: inherit; background: ${
+            cssVarV2.layer.background.overlayPanel
+          };"
           .value=${canonicalName ?? ''}
           placeholder="Name this note…"
           @keydown=${(e: KeyboardEvent) => {
@@ -132,14 +134,17 @@ const showBorderAction = {
   },
 } satisfies ToolbarAction;
 
-const backgroundColors = [
+/** The text highlight background colours, which follow light/dark mode. */
+export const noteRefBackgroundColors: {
+  name: string;
+  value: Color | undefined;
+}[] = [
   { name: 'None', value: undefined },
-  { name: 'Grey', value: cssVarV2.block.callout.background.grey },
-  { name: 'Blue', value: 'var(--affine-tag-blue)' },
-  { name: 'Green', value: 'var(--affine-tag-green)' },
-  { name: 'Yellow', value: 'var(--affine-tag-yellow)' },
-  { name: 'Red', value: 'var(--affine-tag-red)' },
-] as const;
+  ...NOTE_HIGHLIGHT_BACKGROUND_COLORS.map(({ name, color }) => ({
+    name,
+    value: color,
+  })),
+];
 
 const backgroundColorAction = {
   id: 'c.background-color',
@@ -153,7 +158,7 @@ const backgroundColorAction = {
     const model = ctx.getCurrentModelByType(NoteRefBlockModel);
     if (!model) return null;
 
-    const setColor = (value: string | undefined) => {
+    const setColor = (value: Color | undefined) => {
       ctx.store.updateBlock(model, { backgroundOverride: value });
     };
 
@@ -171,7 +176,7 @@ const backgroundColorAction = {
       >
         <div data-size="large" data-orientation="vertical">
           ${repeat(
-            backgroundColors,
+            noteRefBackgroundColors,
             c => c.name,
             c => html`
               <editor-menu-action @click=${() => setColor(c.value)}>

@@ -13,6 +13,7 @@ import {
   type NoteBlockModel,
 } from '@blocksuite/affine-model';
 import { CrossDocReferenceProvider } from '@blocksuite/affine-shared/services';
+import { NOTE_HIGHLIGHT_BACKGROUND_COLORS } from '@blocksuite/affine-shared/theme';
 import {
   getLastNoteBlock,
   waitForBlockInDoc,
@@ -20,22 +21,13 @@ import {
 } from '@blocksuite/affine-shared/utils';
 import { BlockSelection, type BlockStdScope } from '@blocksuite/std';
 
-// White/Transparent are poor choices for "make this row visually distinct"
-// — White is indistinguishable from the table's own default background,
-// Transparent shows no color at all.
-const EXCLUDED_COLOR_KEYS = new Set(['White', 'Transparent']);
-
-// Raw theme `Color` tokens (e.g. `{dark, light}`) straight from AFFiNE's own
-// note-background palette — never resolved to a literal CSS string here.
-// A resolved value bakes in whichever light/dark scheme happened to be
-// active at pick time; storing the token instead and resolving it at
-// render time (`note-ref-block.ts`'s `updated()`, `list/pc/renderer.ts`'s
-// row style) keeps every note/note-ref/row in sync with the *current*
-// theme, exactly like the canonical note's own `pageBackgroundOverride`.
+// The text highlight background colours, as `{dark, light}` tokens, never
+// resolved here: resolving at render time (`note-ref-block.ts`'s `updated()`,
+// `list/pc/renderer.ts`'s row style) keeps every note, note-ref and row in
+// step with the current theme, like the canonical note's own
+// `pageBackgroundOverride`.
 function candidateColors(): Color[] {
-  return Object.entries(DefaultTheme.NoteBackgroundColorMap)
-    .filter(([key]) => !EXCLUDED_COLOR_KEYS.has(key))
-    .map(([, color]) => color);
+  return NOTE_HIGHLIGHT_BACKGROUND_COLORS.map(({ color }) => color);
 }
 
 /**
@@ -64,27 +56,13 @@ export function pickNoteColor(
 
   const candidates = candidateColors();
   const unused = candidates.find(color => !inUse.has(JSON.stringify(color)));
-  if (unused) return unused;
-
-  const first = candidates[0];
-  if (first) return first;
-
-  // Only reachable if `candidateColors()` somehow returned an empty array
-  // (every non-excluded entry filtered out) — fall back to the very first
-  // entry of the *full*, unfiltered palette rather than hardcoding White
-  // specifically. White/Transparent are excluded above precisely because
-  // they're poor choices for this purpose, so privileging White by name
-  // in this one last-resort path would contradict that same rule; falling
-  // back to "whatever the palette's own first entry is" doesn't.
-  const fallback = Object.values(DefaultTheme.NoteBackgroundColorMap)[0];
-  if (fallback) return fallback;
-
-  // `White` is a hardcoded key on the literal `NoteBackgroundColorMap`
-  // object (`themes/default.ts`) — always present at runtime. This
-  // package's own `noUncheckedIndexedAccess` override can't see that
-  // guarantee through the wider `Record<string, Color>` shape `Theme`'s
-  // schema gives it.
-  return DefaultTheme.NoteBackgroundColorMap.White as Color;
+  // Every colour in use: reuse the first. The palette is a fixed,
+  // non-empty list, so the last fallback is never reached.
+  return (
+    unused ??
+    candidates[0] ??
+    (DefaultTheme.NoteBackgroundColorMap.White as Color)
+  );
 }
 
 /**
