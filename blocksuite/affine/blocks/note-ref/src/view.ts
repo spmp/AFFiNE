@@ -6,6 +6,7 @@ import { NoteRefBlockSchema } from '@blocksuite/affine-model';
 import { BlockViewExtension, FlavourExtension } from '@blocksuite/std';
 import { literal } from 'lit/static-html.js';
 
+import { BlockSpacerWatcher } from './block-spacer';
 import { NoteRefSlashMenuConfigExtension } from './configs/slash-menu';
 import { createNoteRefBuiltinToolbarConfigExtension } from './configs/toolbar';
 import { effects } from './effects';
@@ -28,5 +29,9 @@ export class NoteRefViewExtension extends ViewExtensionProvider {
       BlockViewExtension(flavour, literal`affine-note-ref`),
       ...createNoteRefBuiltinToolbarConfigExtension(flavour),
     ]);
+    // Previews mount a second std on the same doc: one watcher per doc.
+    if (!this.isPreview(context.scope)) {
+      context.register(BlockSpacerWatcher);
+    }
   }
 }
