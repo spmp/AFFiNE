@@ -397,3 +397,59 @@ test('should index a secondary affine:note block with its name, and the primary 
   expect(secondaryNoteBlock?.content).toEqual('Weekly checklist');
   expect(secondaryNoteBlock?.additional?.noteTitle).toEqual('Weekly checklist');
 });
+
+// F-34: a note reference (affine:note-ref) is indexed with the note it
+// shows, so search can return every page showing that note.
+test('should index a note reference with the note it shows', async () => {
+  const doc = new YDoc({ guid: 'page-b' });
+  const blocks = doc.getMap<any>('blocks');
+  const block = (
+    id: string,
+    flavour: string,
+    props: Record<string, any>,
+    children: string[] = []
+  ) => {
+    const map = new YMap<any>();
+    blocks.set(id, map);
+    map.set('sys:id', id);
+    map.set('sys:flavour', flavour);
+    const kids = new YArray<string>();
+    kids.push(children);
+    map.set('sys:children', kids);
+    for (const [key, value] of Object.entries(props))
+      map.set(`prop:${key}`, value);
+    return map;
+  };
+  doc.transact(() => {
+    const title = new YText();
+    title.insert(0, 'Page B');
+    block('root', 'affine:page', { title }, ['note']);
+    block('note', 'affine:note', { displayMode: 'both' }, ['cross', 'same']);
+    block('cross', 'affine:note-ref', {
+      refDocId: 'page-a',
+      refBlockId: 'note-x',
+    });
+    block('same', 'affine:note-ref', { refDocId: '', refBlockId: 'note-y' });
+  });
+
+  const result = await readAllBlocksFromDoc({ ydoc: doc, spaceId: 'space' });
+  const refs = result!.blocks
+    .filter(b => b.flavour === 'affine:note-ref')
+    .map(b => ({ blockId: b.blockId, additional: b.additional }));
+  expect(refs).toEqual([
+    {
+      blockId: 'cross',
+      additional: expect.objectContaining({
+        noteRefDocId: 'page-a',
+        noteRefBlockId: 'note-x',
+      }),
+    },
+    {
+      blockId: 'same',
+      additional: expect.objectContaining({
+        noteRefDocId: 'page-b',
+        noteRefBlockId: 'note-y',
+      }),
+    },
+  ]);
+});

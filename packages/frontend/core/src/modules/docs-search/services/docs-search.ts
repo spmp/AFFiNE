@@ -11,6 +11,7 @@ import {
 import { fromPromise, LiveData, Service } from '@toeverything/infra';
 import { isEmpty, omit } from 'lodash-es';
 import {
+  catchError,
   distinctUntilChanged,
   map,
   type Observable,
@@ -175,7 +176,7 @@ export class DocsSearchService extends Service {
               limit: 2,
               skip: 0,
             },
-            fields: ['blockId', 'flavour'],
+            fields: ['blockId', 'flavour', 'additional'],
             highlights: [
               {
                 field: 'content',
@@ -189,7 +190,11 @@ export class DocsSearchService extends Service {
       )
       .pipe(
         map(({ buckets }) => {
-          const result = [];
+          const result: SearchResult[] = [];
+          // Notes holding a match, by `docId:noteBlockId`, with the result
+          // for their doc: their text also belongs to every page showing
+          // the note (see _addPagesShowingNotes).
+          const notes = new Map<string, SearchResult>();
 
           for (const bucket of buckets) {
             const firstMatchFlavour = bucket.hits.nodes[0]?.fields.flavour;
@@ -225,10 +230,83 @@ export class DocsSearchService extends Service {
                 ),
               });
             }
+            const item = result.at(-1);
+            if (!item) continue;
+            for (const node of bucket.hits.nodes) {
+              if (firstValue(node.fields.flavour) === 'affine:page') continue;
+              const noteBlockId = parseAdditional(
+                node.fields.additional
+              )?.noteBlockId;
+              if (typeof noteBlockId === 'string') {
+                notes.set(`${bucket.key}:${noteBlockId}`, item);
+              }
+            }
           }
 
-          return result;
-        })
+          return { result, notes };
+        }),
+        switchMap(({ result, notes }) =>
+          this._addPagesShowingNotes(result, notes)
+        )
+      );
+  }
+
+  /**
+   * A note (often hidden, or on another page) can be shown on any number of
+   * pages by note references (affine:note-ref), but its text is indexed
+   * once, with the note. Adds each page showing a matching note, as if the
+   * text were native there, opening at the note. References are looked up
+   * in the local index: the reader records the note each one shows there
+   * (F-34), whichever index answered the search.
+   */
+  private _addPagesShowingNotes(
+    result: SearchResult[],
+    notes: Map<string, SearchResult>
+  ): Observable<SearchResult[]> {
+    if (notes.size === 0) return of(result);
+    return this.indexer
+      .search$(
+        'block',
+        { type: 'match', field: 'flavour', match: 'affine:note-ref' },
+        {
+          fields: ['docId', 'blockId', 'additional'],
+          pagination: { skip: 0, limit: Infinity },
+          prefer: 'local',
+        }
+      )
+      .pipe(
+        map(({ nodes }) => {
+          const seen = new Set(result.map(item => item.docId));
+          const added: SearchResult[] = [];
+          for (const node of nodes) {
+            const ref = parseAdditional(node.fields.additional);
+            if (
+              typeof ref?.noteRefDocId !== 'string' ||
+              typeof ref.noteRefBlockId !== 'string'
+            ) {
+              continue;
+            }
+            const match = notes.get(
+              `${ref.noteRefDocId}:${ref.noteRefBlockId}`
+            );
+            const docId = firstValue(node.fields.docId);
+            if (!match || typeof docId !== 'string' || seen.has(docId)) {
+              continue;
+            }
+            seen.add(docId);
+            const blockId = firstValue(node.fields.blockId);
+            added.push({
+              docId,
+              title:
+                this.docsService.list.doc$(docId).value?.title$.value ?? '',
+              blockId: typeof blockId === 'string' ? blockId : undefined,
+              score: match.score,
+              blockContent: match.blockContent,
+            });
+          }
+          return [...result, ...added];
+        }),
+        catchError(() => of(result))
       );
   }
 
@@ -493,13 +571,11 @@ export class DocsSearchService extends Service {
                 // this, a block in a doc titled exactly "2026-07-30" (a
                 // journal) ranked no higher than any other block that
                 // happened to share a single word with the query.
-                ...matchingDocIds.map(
-                  (docId): Query<'block'> => ({
-                    type: 'boost',
-                    boost: 3,
-                    query: { type: 'match', field: 'docId', match: docId },
-                  })
-                ),
+                ...matchingDocIds.map((docId): Query<'block'> => ({
+                  type: 'boost',
+                  boost: 3,
+                  query: { type: 'match', field: 'docId', match: docId },
+                })),
               ],
             }
           : undefined;
@@ -620,5 +696,30 @@ export class DocsSearchService extends Service {
           );
         })
       );
+  }
+}
+
+type SearchResult = {
+  docId: string;
+  title: string;
+  score: number;
+  blockId?: string;
+  blockContent?: string;
+};
+
+function firstValue(value: unknown): unknown {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+function parseAdditional(value: unknown): Record<string, unknown> | undefined {
+  const raw = firstValue(value);
+  if (typeof raw !== 'string') return undefined;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return parsed && typeof parsed === 'object'
+      ? (parsed as Record<string, unknown>)
+      : undefined;
+  } catch {
+    return undefined;
   }
 }
