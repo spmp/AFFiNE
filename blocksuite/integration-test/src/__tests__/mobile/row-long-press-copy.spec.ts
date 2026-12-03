@@ -31,8 +31,16 @@ type DbElement = HTMLElement & {
 let written: Record<string, string> = {};
 const originalWrite = navigator.clipboard.write.bind(navigator.clipboard);
 
-async function longPress(target: HTMLElement) {
-  const rect = target.getBoundingClientRect();
+async function longPress(target: HTMLElement, at?: HTMLElement) {
+  // A List view row's long-press starts at its title's text (F-24): the
+  // grip and checkbox before it are left to dragging and ticking.
+  const spot =
+    at ??
+    target.querySelector<HTMLElement>(
+      '.affine-data-view-list-title rich-text'
+    ) ??
+    target;
+  const rect = spot.getBoundingClientRect();
   const opts = {
     clientX: rect.left + 8,
     clientY: rect.top + rect.height / 2,
@@ -42,9 +50,9 @@ async function longPress(target: HTMLElement) {
     isPrimary: true,
     pointerType: 'touch',
   };
-  target.dispatchEvent(new PointerEvent('pointerdown', opts));
+  spot.dispatchEvent(new PointerEvent('pointerdown', opts));
   await wait(650);
-  target.dispatchEvent(new PointerEvent('pointerup', opts));
+  spot.dispatchEvent(new PointerEvent('pointerup', opts));
   await wait(100);
 }
 
@@ -172,5 +180,36 @@ describe('mobile: long-press to select rows, then copy', () => {
       selected: [],
       bar: false,
     });
+  });
+
+  test("list view: a long-press on the grip or the checkbox doesn't start selecting (they're for dragging, F-24)", async () => {
+    const { rowIds, row, selected, bar } = await setup('list');
+    const [a] = rowIds as [string];
+    const grip = row(a).querySelector<HTMLElement>(
+      '.affine-data-view-list-drag-handle'
+    )!;
+    expect(grip).toBeTruthy();
+    await longPress(row(a), grip);
+    expect(selected()).toEqual([]);
+    expect(bar()).toBeNull();
+
+    // The checkbox: inside the title, before its text.
+    const titleEl = row(a).querySelector<HTMLElement>(
+      '.affine-data-view-list-title'
+    )!;
+    const text = titleEl.querySelector('rich-text')!.getBoundingClientRect();
+    const t = titleEl.getBoundingClientRect();
+    expect(text.left).toBeGreaterThan(t.left + 8);
+    const checkbox = document.elementFromPoint(
+      Math.round((t.left + text.left) / 2),
+      text.top + text.height / 2
+    ) as HTMLElement;
+    expect(checkbox && row(a).contains(checkbox)).toBeTruthy();
+    await longPress(row(a), checkbox);
+    expect(selected()).toEqual([]);
+    expect(bar()).toBeNull();
+
+    await longPress(row(a));
+    expect(selected()).toEqual([a]);
   });
 });

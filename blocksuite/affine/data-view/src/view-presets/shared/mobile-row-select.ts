@@ -19,6 +19,12 @@ export interface MobileRowSelectTarget {
   host: HTMLElement;
   /** The row an event happened in, if any. */
   rowOf(target: EventTarget | null): string | undefined;
+  /**
+   * Whether a long-press may start selecting from this press. Omitted: from
+   * anywhere in the row. List view leaves its grip and checkbox to
+   * dragging (F-24).
+   */
+  pressCanSelect?(event: PointerEvent): boolean;
   /** All rows, in the order shown. */
   rowIds(): string[];
   selected(): string[];
@@ -196,6 +202,7 @@ export function installMobileRowSelect(
       return;
     }
     cancelPress();
+    if (target.pressCanSelect && !target.pressCanSelect(event)) return;
     press = {
       rowId,
       x: event.clientX,
