@@ -40,6 +40,7 @@ import { AppContainer } from '../../components/app-container';
 import { PageNotFound } from '../404';
 import { WorkspaceLayout } from './layouts/workspace-layout';
 import { SharePage } from './share/share-page';
+import { findWorkspaceForUrl } from './workspace-url';
 
 declare global {
   /**
@@ -105,9 +106,24 @@ export const Component = (): ReactElement => {
 
   const [workspaceNotFound, setWorkspaceNotFound] = useState(false);
   const listLoading = useLiveData(workspacesService.list.isRevalidating$);
-  const workspaces = useLiveData(workspacesService.list.workspaces$);
+  // The address names the workspace by id or by name (F-38).
+  const workspaces = useLiveData(
+    useMemo(
+      () =>
+        LiveData.computed(get =>
+          get(workspacesService.list.workspaces$).map(metadata => ({
+            id: metadata.id,
+            name: get(workspacesService.getProfile(metadata).name$),
+            metadata,
+          }))
+        ),
+      [workspacesService]
+    )
+  );
   const meta = useMemo(() => {
-    return workspaces.find(({ id }) => id === params.workspaceId);
+    return params.workspaceId
+      ? findWorkspaceForUrl(params.workspaceId, workspaces)?.metadata
+      : undefined;
   }, [workspaces, params.workspaceId]);
 
   // if listLoading is false, we can show 404 page, otherwise we should show loading page.
