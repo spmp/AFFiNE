@@ -128,3 +128,95 @@ describe('DocsSearchService refs', () => {
     });
   });
 });
+
+describe('DocsSearchService search: notes shown on several pages (F-34)', () => {
+  it('returns every page that shows a matching note, as if the text were there', async () => {
+    const aggregate$ = vi.fn().mockReturnValue(
+      of({
+        buckets: [
+          {
+            key: 'page-a',
+            score: 2,
+            hits: {
+              nodes: [
+                {
+                  fields: {
+                    blockId: 'line-1',
+                    flavour: 'affine:paragraph',
+                    additional: JSON.stringify({ noteBlockId: 'note-x' }),
+                  },
+                  highlights: { content: ['a <b>needle</b> here'] },
+                },
+              ],
+            },
+          },
+        ],
+      })
+    );
+    const search$ = vi.fn().mockReturnValue(
+      of({
+        nodes: [
+          {
+            fields: {
+              docId: 'page-b',
+              blockId: 'ref-1',
+              additional: JSON.stringify({
+                noteRefDocId: 'page-a',
+                noteRefBlockId: 'note-x',
+              }),
+            },
+          },
+          {
+            fields: {
+              docId: 'page-c',
+              blockId: 'ref-2',
+              additional: JSON.stringify({
+                noteRefDocId: 'page-a',
+                noteRefBlockId: 'note-other',
+              }),
+            },
+          },
+        ],
+      })
+    );
+    const indexer = {
+      state$: of({ indexing: 0, errorMessage: null }),
+      aggregate$,
+      search$,
+    };
+    const titles: Record<string, string> = {
+      'page-a': 'Page A',
+      'page-b': 'Page B',
+      'page-c': 'Page C',
+    };
+    const workspaceService = { workspace: { engine: { indexer } } };
+    const docsService = {
+      list: {
+        doc$: (id: string) => ({
+          value: titles[id] ? { id, title$: { value: titles[id] } } : null,
+        }),
+      },
+    };
+    const framework = new Framework();
+    framework.service(
+      DocsSearchService,
+      () =>
+        new DocsSearchService(
+          workspaceService as unknown as ConstructorParameters<
+            typeof DocsSearchService
+          >[0],
+          docsService as unknown as ConstructorParameters<
+            typeof DocsSearchService
+          >[1]
+        )
+    );
+    const service = framework.provider().get(DocsSearchService);
+
+    const results = await firstValueFrom(service.search$('needle', 'remote'));
+    expect(results.map(r => [r.docId, r.title, r.blockId])).toEqual([
+      ['page-a', 'Page A', 'line-1'],
+      ['page-b', 'Page B', 'ref-1'],
+    ]);
+    expect(results[1]!.blockContent).toBe(results[0]!.blockContent);
+  });
+});

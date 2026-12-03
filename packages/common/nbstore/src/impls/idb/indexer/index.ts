@@ -229,7 +229,10 @@ export class IndexedDBIndexerStorage extends IndexerStorageBase {
   // every block in it from search with no retry. Docs already stuck in
   // that state at version 3 need a real version bump to get another
   // attempt; the underlying throw itself is also fixed in `reader.ts`.
+  // Bumped 4 -> 5: note references (affine:note-ref) are now indexed with
+  // the note they show (reader.ts), so search returns every page showing a
+  // note (F-34); existing docs need re-indexing for it.
   async indexVersion(): Promise<number> {
-    return 4;
+    return 5;
   }
 }

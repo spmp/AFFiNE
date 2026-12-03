@@ -47,6 +47,9 @@ export interface BlockDocumentInfo {
     noteTitle?: string;
     displayMode?: string;
     noteBlockId?: string;
+    /** affine:note-ref: the doc and note it shows (F-34). */
+    noteRefDocId?: string;
+    noteRefBlockId?: string;
   };
   yblock: YMap<any>;
   markdownPreview?: string;
@@ -947,6 +950,26 @@ export async function readAllBlocksFromDoc({
           noteTitle: label,
         },
       });
+    } else if (flavour === 'affine:note-ref') {
+      // A note shown on this page. Its text is indexed once, with the note
+      // (often a hidden note, or one on another page); recording which note
+      // this reference shows lets search also return this page for it, as
+      // if the text were native here (DocsSearchService.search$). Not
+      // `refDocId`: that feeds backlinks.
+      const refBlockId = block.get('prop:refBlockId');
+      if (typeof refBlockId === 'string' && refBlockId) {
+        const refDocId = block.get('prop:refDocId');
+        blockDocuments.push({
+          ...commonBlockProps,
+          content: '',
+          additional: {
+            ...commonBlockProps.additional,
+            noteRefDocId:
+              typeof refDocId === 'string' && refDocId ? refDocId : ydoc.guid,
+            noteRefBlockId: refBlockId,
+          },
+        });
+      }
     } else if (flavour === 'affine:latex') {
       blockDocuments.push({
         ...commonBlockProps,
