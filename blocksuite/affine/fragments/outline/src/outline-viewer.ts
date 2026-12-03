@@ -17,7 +17,7 @@ import { classMap } from 'lit/directives/class-map.js';
 import { repeat } from 'lit/directives/repeat.js';
 
 import { type TocContext, tocContext } from './config.js';
-import { getHeadingBlocksFromDoc } from './utils/query.js';
+import { getHeadingBlocksFromDoc, withOccurrenceKeys } from './utils/query.js';
 import {
   observeActiveHeadingDuringScroll,
   scrollToBlockWithHighlight,
@@ -234,10 +234,11 @@ export class OutlineViewer extends SignalWatcher(
 
     if (headingBlocks.length === 0) return nothing;
 
-    const items = [
+    // A note shown more than once lists its headings once per copy.
+    const items = withOccurrenceKeys([
       ...(this.editor.store.meta?.title !== '' ? [this.editor.store.root] : []),
       ...headingBlocks,
-    ];
+    ]);
 
     const toggleOutlinePanelButton =
       this.toggleOutlinePanel !== null
@@ -257,13 +258,13 @@ export class OutlineViewer extends SignalWatcher(
         <div class="outline-viewer-indicators-container">
           ${repeat(
             items,
-            block => block.id,
-            block =>
+            item => item.key,
+            ({ key }) =>
               html`<div class="outline-viewer-indicator-wrapper">
                 <div
                   class=${classMap({
                     'outline-viewer-indicator': true,
-                    active: this._activeHeadingId$.value === block.id,
+                    active: this._activeHeadingId$.value === key,
                   })}
                 ></div>
               </div>`
@@ -276,21 +277,21 @@ export class OutlineViewer extends SignalWatcher(
           </div>
           ${repeat(
             items,
-            block => block.id,
-            block => {
+            item => item.key,
+            ({ block, key }) => {
               return html`<div
                 class=${classMap({
                   'outline-viewer-item': true,
-                  active: this._activeHeadingId$.value === block.id,
+                  active: this._activeHeadingId$.value === key,
                 })}
               >
                 <affine-outline-block-preview
                   class=${classMap({
-                    active: this._activeHeadingId$.value === block.id,
+                    active: this._activeHeadingId$.value === key,
                   })}
                   .block=${block}
                   @click=${() => {
-                    this._scrollToBlock(block.id).catch(console.error);
+                    this._scrollToBlock(key).catch(console.error);
                   }}
                 >
                 </affine-outline-block-preview>

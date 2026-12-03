@@ -6,7 +6,22 @@ import { DisposableGroup } from '@blocksuite/global/disposable';
 import { clamp } from '@blocksuite/global/gfx';
 import type { EditorHost } from '@blocksuite/std';
 
-import { getHeadingBlocksFromDoc } from './query.js';
+import { getHeadingBlocksFromDoc, withOccurrenceKeys } from './query.js';
+
+/**
+ * The element for an outline entry's key (see `withOccurrenceKeys`): `id`,
+ * or `id#n` for the n-th further copy of a note shown more than once. A
+ * heading inside a note from another page (a note reference) is rendered by
+ * the reference's own nested editor, so it isn't in this host's view
+ * registry; it is still in this host's DOM.
+ */
+function findBlockElement(host: EditorHost, key: string) {
+  const [blockId, n] = key.split('#') as [string, string | undefined];
+  const copies = host.querySelectorAll<HTMLElement>(
+    `[data-block-id="${blockId}"]`
+  );
+  return copies[Number(n ?? 0)] ?? (n ? null : host.view.getBlock(blockId));
+}
 
 export function scrollToBlock(host: EditorHost, blockId: string) {
   const docModeService = host.std.get(DocModeProvider);
@@ -22,7 +37,7 @@ export function scrollToBlock(host: EditorHost, blockId: string) {
       block: 'start',
     });
   } else {
-    const block = host.view.getBlock(blockId);
+    const block = findBlockElement(host, blockId);
     if (!block) return;
     block.scrollIntoView({
       behavior: 'smooth',
@@ -35,7 +50,7 @@ export function isBlockBeforeViewportCenter(
   blockId: string,
   editorHost: EditorHost
 ) {
-  const block = editorHost.view.getBlock(blockId);
+  const block = findBlockElement(editorHost, blockId);
   if (!block) return false;
 
   const editorRect = (
@@ -66,9 +81,9 @@ export const observeActiveHeadingDuringScroll = (
     );
 
     let activeHeadingId = host.store.root?.id ?? null;
-    headings.forEach(heading => {
-      if (isBlockBeforeViewportCenter(heading.id, host)) {
-        activeHeadingId = heading.id;
+    withOccurrenceKeys(headings).forEach(({ key }) => {
+      if (isBlockBeforeViewportCenter(key, host)) {
+        activeHeadingId = key;
       }
     });
     update(activeHeadingId);
@@ -106,7 +121,7 @@ function highlightBlock(host: EditorHost, blockId: string) {
     scrollLeft,
   } = rootComponent.viewport;
 
-  const block = host.view.getBlock(blockId);
+  const block = findBlockElement(host, blockId);
   if (!block) return emptyClear;
 
   const blockRect = block.getBoundingClientRect();
@@ -175,7 +190,7 @@ export async function scrollToBlockWithHighlight(
         return;
       }
 
-      const block = host.view.getBlock(blockId);
+      const block = findBlockElement(host, blockId);
 
       if (!block || timeCount > timeout) {
         clearInterval(highlightIntervalId);
