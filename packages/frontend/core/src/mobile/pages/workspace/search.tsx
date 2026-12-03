@@ -25,6 +25,7 @@ import { useCallback, useEffect, useMemo } from 'react';
 
 import {
   NavigationBackButton,
+  PastedLinkItem,
   SearchInput,
   SearchResLabel,
   useMobileShellTabs,
@@ -32,6 +33,7 @@ import {
 import { searchVTScope } from '../../components/search-input/style.css';
 import { MobileBackCoordinator } from '../../modules/back-coordinator';
 import { MobileSearchService } from '../../modules/search';
+import { resolvePastedLink } from '../../modules/search/pasted-link';
 import { SearchResults } from '../../views/search/search-results';
 import * as styles from '../../views/search/style.css';
 
@@ -107,6 +109,9 @@ const WithQueryList = () => {
   const tagList = useLiveData(searchService.tags.items$);
 
   const error = useLiveData(searchService.docs.error$);
+  const query = useLiveData(searchService.query$);
+  // A pasted link to a page opens it (F-37).
+  const pastedLink = useMemo(() => resolvePastedLink(query), [query]);
 
   const docs = useMemo(
     () =>
@@ -121,13 +126,16 @@ const WithQueryList = () => {
   );
 
   return (
-    <SearchResults
-      title="Search result"
-      docs={docs}
-      collections={collectionList}
-      tags={tagList}
-      error={error ? UserFriendlyError.fromAny(error).message : null}
-    />
+    <>
+      {pastedLink ? <PastedLinkItem link={pastedLink} /> : null}
+      <SearchResults
+        title="Search result"
+        docs={docs}
+        collections={collectionList}
+        tags={tagList}
+        error={error ? UserFriendlyError.fromAny(error).message : null}
+      />
+    </>
   );
 };
 
