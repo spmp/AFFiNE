@@ -61,6 +61,35 @@ export const listBlockStyles = css`
     flex: 1;
   }
 
+  /* Mobile only (rendered when IS_MOBILE): each item's drag handle, like a
+     Journal Todo row's. Hidden, keeping its space, while the item is
+     edited. */
+  .affine-list-mobile-drag-handle {
+    flex: none;
+    align-self: flex-start;
+    width: 20px;
+    height: var(--affine-line-height);
+    margin-left: -4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    cursor: grab;
+  }
+  .affine-list-mobile-drag-handle > div {
+    width: 4px;
+    height: 12px;
+    border-radius: 2px;
+    background-color: var(--affine-placeholder-color);
+  }
+  .affine-list-rich-text-wrapper:has(rich-text:focus-within)
+    > .affine-list-mobile-drag-handle {
+    visibility: hidden;
+  }
+
   .affine-list-todo-title {
     border: 1px solid var(--affine-border-color);
     border-radius: 6px;
