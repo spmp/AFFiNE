@@ -36,6 +36,7 @@ import {
   getScrollContainer,
   matchModels,
 } from '@blocksuite/affine-shared/utils';
+import { IS_MOBILE } from '@blocksuite/global/env';
 import {
   Bound,
   type IVec,
@@ -1473,7 +1474,11 @@ export class DragEventWatcher {
 
     return std.dnd.draggable<DragBlockEntity>({
       element: target,
-      canDrag: () => (this.widget.anchorBlockId.peek() ? true : false),
+      // Off on mobile: a long press would start this native drag, whose
+      // preview reads services a mobile editor may not have. List items
+      // have their own touch drag there.
+      canDrag: () =>
+        !IS_MOBILE && (this.widget.anchorBlockId.peek() ? true : false),
       onDragStart: () => {
         this.widget.dragging = true;
       },
