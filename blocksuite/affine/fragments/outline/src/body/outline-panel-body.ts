@@ -36,6 +36,7 @@ import type { NoteCardEntity, NoteDropPayload } from '../utils/drag';
 import {
   getHeadingBlocksFromDoc,
   getNotesFromStore,
+  getOutlineBlocksFromNote,
   isHeadingBlock,
 } from '../utils/query';
 import {
@@ -204,7 +205,8 @@ export class OutlinePanelBody extends SignalWatcher(
       this.editor.std.event.active = true;
       this.editor.std.selection.setGroup('note', [
         this.editor.std.selection.create(BlockSelection, {
-          blockId,
+          // Without a copy's `#n` (see withOccurrenceKeys).
+          blockId: blockId.split('#')[0]!,
         }),
       ]);
     }
@@ -293,7 +295,7 @@ export class OutlinePanelBody extends SignalWatcher(
         const isRenderableNote = (note: NoteBlockModel) => {
           let hasHeadings = false;
 
-          for (const block of note.children) {
+          for (const block of getOutlineBlocksFromNote(note)) {
             if (isHeadingBlock(block)) {
               hasHeadings = true;
               break;

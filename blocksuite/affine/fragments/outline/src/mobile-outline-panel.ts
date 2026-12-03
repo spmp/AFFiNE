@@ -19,7 +19,7 @@ import { property } from 'lit/decorators.js';
 import { classMap } from 'lit/directives/class-map.js';
 import { repeat } from 'lit/directives/repeat.js';
 
-import { getHeadingBlocksFromDoc } from './utils/query.js';
+import { getHeadingBlocksFromDoc, withOccurrenceKeys } from './utils/query.js';
 import {
   observeActiveHeadingDuringScroll,
   scrollToBlockWithHighlight,
@@ -135,7 +135,7 @@ export class MobileOutlineMenu extends SignalWatcher(
     this._highlightMaskDisposable();
   }
 
-  renderItem = (item: BlockModel) => {
+  renderItem = ({ block: item, key }: { block: BlockModel; key: string }) => {
     let className = '';
     let text = '';
     if (matchModels(item, [RootBlockModel])) {
@@ -155,10 +155,10 @@ export class MobileOutlineMenu extends SignalWatcher(
       class=${classMap({
         'outline-menu-item': true,
         [className]: true,
-        active: this._activeHeadingId$.value === item.id,
+        active: this._activeHeadingId$.value === key,
       })}
       @click=${() => {
-        this._scrollToBlock(item.id).catch(console.error);
+        this._scrollToBlock(key).catch(console.error);
       }}
     >
       ${text}
@@ -178,12 +178,13 @@ export class MobileOutlineMenu extends SignalWatcher(
 
     if (headingBlocks.length === 0) return nothing;
 
-    const items = [
+    // A note shown more than once lists its headings once per copy.
+    const items = withOccurrenceKeys([
       ...(this.editor.store.meta?.title !== '' ? [this.editor.store.root] : []),
       ...headingBlocks,
-    ];
+    ]);
 
-    return repeat(items, block => block.id, this.renderItem);
+    return repeat(items, item => item.key, this.renderItem);
   }
 
   @property({ attribute: false })
