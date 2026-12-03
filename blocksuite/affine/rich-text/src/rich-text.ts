@@ -290,6 +290,13 @@ export class RichText extends WithDisposable(ShadowlessElement) {
                 !nativeRange ||
                 nativeRange.commonAncestorContainer.parentElement?.contains(
                   inlineEditor.rootElement
+                ) ||
+                // Only the editor actually holding the caret scrolls: a
+                // block shown twice (a note referenced twice on a page) has
+                // a second editor that also gets this range, and scrolled
+                // the page to itself.
+                !inlineEditor.rootElement?.contains(
+                  nativeRange.commonAncestorContainer
                 )
               )
                 return;
