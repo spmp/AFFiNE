@@ -106,6 +106,19 @@ export class ListViewRenderer extends SignalWatcher(
               ? (target.closest<HTMLElement>('.affine-data-view-list-row')
                   ?.dataset.rowId ?? undefined)
               : undefined,
+          // From the title's text on: the grip and checkbox before it are
+          // for dragging and ticking, and a slow drag start held still
+          // there must not turn into a selection (F-24).
+          pressCanSelect: event => {
+            const title =
+              event.target instanceof Element
+                ? event.target
+                    .closest('.affine-data-view-list-row')
+                    ?.querySelector('.affine-data-view-list-title')
+                : null;
+            const text = title?.querySelector('rich-text') ?? title;
+            return !text || event.clientX >= text.getBoundingClientRect().left;
+          },
           rowIds: () => this.visibleRowIds(),
           selected: () => this.logic.selectedRowIds$.value,
           setSelected: rowIds =>
