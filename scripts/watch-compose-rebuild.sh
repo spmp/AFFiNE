@@ -56,6 +56,11 @@ Options:
 The trigger is removed only after a fully successful run. A failed trigger is
 kept so it can be inspected or retried by touching it again. Every stage's
 docker output is both shown on the terminal and appended to its log file.
+
+Optional ntfy notification when a rebuild succeeds or fails:
+  NTFY_URL     Full topic URL, e.g. https://ntfy.example.com/affine-builds
+               (unset: no notification)
+  NTFY_TOKEN   Access token, sent as a Bearer token (unset: no auth)
 EOF
 }
 
@@ -191,6 +196,21 @@ write_status() {
   status_tmp=''
 }
 
+# Optional ntfy notification (NTFY_URL, NTFY_TOKEN; see usage). Best effort:
+# a slow or unreachable ntfy server never fails or stalls the rebuild.
+notify() {
+  local outcome=$1 message=$2
+  [[ -n "${NTFY_URL:-}" ]] || return 0
+  local args=(-fsS --max-time 10 -H "Title: AFFiNE rebuild $outcome")
+  if [[ "$outcome" == failed ]]; then
+    args+=(-H 'Priority: high' -H 'Tags: x')
+  else
+    args+=(-H 'Tags: white_check_mark')
+  fi
+  [[ -n "${NTFY_TOKEN:-}" ]] && args+=(-H "Authorization: Bearer $NTFY_TOKEN")
+  curl "${args[@]}" -d "$message" "$NTFY_URL" >/dev/null 2>&1 || true
+}
+
 run_compose() {
   docker compose "${compose_args[@]}" "$@"
 }
@@ -246,6 +266,7 @@ run_stage() {
   shift 2
   if ! "$@" 2>&1 | tee -a "$log_file"; then
     write_status failed "$fail_message"
+    notify failed "$fail_message"
     return 1
   fi
 }
@@ -295,6 +316,7 @@ run_rebuild() {
 
   if [[ "$follow_logs" -eq 1 ]]; then
     write_status ready 'Rebuild succeeded; following logs (blocking -- Ctrl-C to return control).'
+    notify succeeded 'Rebuild succeeded; the stack is up.'
     rm -f -- "$trigger_path"
     run_compose logs -f "${target_args[@]}" 2>&1 | tee -a "$deploy_log" || true
     return 0
@@ -304,6 +326,7 @@ run_rebuild() {
 
   rm -f -- "$trigger_path"
   write_status ready 'Compose rebuild completed successfully; trigger removed.'
+  notify succeeded 'Rebuild succeeded; the stack is up.'
   return 0
 }
 
