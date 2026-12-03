@@ -23,6 +23,7 @@ import {
   TASK_INTEROP_UPDATED_EVENT,
   type TaskInteropUpdatedDetail,
 } from '@blocksuite/affine-shared/utils';
+import { IS_MOBILE } from '@blocksuite/global/env';
 import type { BlockComponent } from '@blocksuite/std';
 import { BlockSelection, TextSelection } from '@blocksuite/std';
 import {
@@ -38,6 +39,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
 import { correctNumberedListsOrderToPrev } from './commands/utils.js';
+import { startListItemTouchDrag } from './mobile-drag.js';
 import { listBlockStyles } from './styles.js';
 import { getTodoConfigFromProvider } from './todo-config.js';
 import { getListIcon } from './utils/get-list-icon.js';
@@ -285,10 +287,39 @@ export class ListBlockComponent extends CaptionedBlockComponent<ListBlockModel> 
     });
   }
 
+  // A press on the mobile drag handle must not move the caret (or focus
+  // the item, which hides the handle mid-gesture); the drag still starts,
+  // from the editor's own pointer tracking.
+  private readonly _preventFocus = (event: Event) => {
+    event.preventDefault();
+  };
+
   override connectedCallback() {
     super.connectedCallback();
 
     this._inlineRangeProvider = getInlineRangeProvider(this);
+
+    // Mobile: dragging an item's handle moves it (see renderBlock's
+    // `affine-list-mobile-drag-handle`).
+    if (IS_MOBILE) {
+      this.handleEvent('dragStart', context => {
+        if (this.store.readonly) return false;
+        const event = context.get('pointerState').raw;
+        const handle =
+          event.target instanceof Element
+            ? event.target.closest('.affine-list-mobile-drag-handle')
+            : null;
+        if (!handle || handle.closest('affine-list') !== this) return false;
+        event.preventDefault();
+        getSelection()?.removeAllRanges();
+        startListItemTouchDrag(this, {
+          x: event.clientX,
+          y: event.clientY,
+          pointerId: event.pointerId,
+        });
+        return true;
+      });
+    }
 
     this.disposables.add(
       effect(() => {
@@ -369,9 +400,9 @@ export class ListBlockComponent extends CaptionedBlockComponent<ListBlockModel> 
     return html`
       <div class=${'affine-list-block-container'} style="${textAlignStyle}">
         <div
-          data-todo-layout=${this.model.props.type === 'todo'
-            ? todoFieldLayout
-            : ''}
+          data-todo-layout=${
+            this.model.props.type === 'todo' ? todoFieldLayout : ''
+          }
           class=${classMap({
             'affine-list-rich-text-wrapper': true,
             'affine-list--checked':
@@ -399,6 +430,18 @@ export class ListBlockComponent extends CaptionedBlockComponent<ListBlockModel> 
                 `
               : nothing
           }
+          ${
+            IS_MOBILE && !this.store.readonly
+              ? html`<div
+                  class="affine-list-mobile-drag-handle"
+                  contenteditable="false"
+                  @pointerdown=${this._preventFocus}
+                  @touchstart=${this._preventFocus}
+                >
+                  <div></div>
+                </div>`
+              : nothing
+          }
           ${listIcon}
           <rich-text
             .yText=${this.model.props.text.yText}
@@ -415,49 +458,55 @@ export class ListBlockComponent extends CaptionedBlockComponent<ListBlockModel> 
             .verticalScrollContainerGetter=${() =>
               getViewportElement(this.host)}
           ></rich-text>
-          ${this.model.props.type === 'todo'
-            ? html`<span
-                class="affine-list-todo-fields"
-                data-layout=${todoFieldLayout}
-                style=${styleMap({
-                  '--affine-todo-field-count': String(
-                    Math.max(todoFieldDefs.length, 1)
-                  ),
-                })}
-                contenteditable="false"
-                @mousedown=${this._stopInputEvent}
-                @click=${this._stopInputEvent}
-              >
-                ${repeat(
-                  todoFieldDefs,
-                  field => field.key,
-                  field =>
-                    html`<input
-                      class=${field.type === 'number' ||
-                      field.type === 'progress'
-                        ? 'affine-list-todo-field-input affine-list-todo-field-input-number'
-                        : 'affine-list-todo-field-input'}
-                      data-todo-field-key=${field.key}
-                      data-todo-field-type=${field.type}
-                      .value=${String(
-                        this.model.props.todoFieldValues?.[field.key] ?? ''
-                      )}
-                      .size=${todoFieldLayout === 'inline'
-                        ? this.getTodoFieldInputSize(
-                            this.model.props.todoFieldValues?.[field.key],
-                            field.label
-                          )
-                        : 1}
-                      placeholder=${field.label}
-                      inputmode=${field.type === 'number' ||
-                      field.type === 'progress'
-                        ? 'decimal'
-                        : 'text'}
-                      @input=${this._onTodoCostInput}
-                    />`
-                )}
-              </span>`
-            : nothing}
+          ${
+            this.model.props.type === 'todo'
+              ? html`<span
+                  class="affine-list-todo-fields"
+                  data-layout=${todoFieldLayout}
+                  style=${styleMap({
+                    '--affine-todo-field-count': String(
+                      Math.max(todoFieldDefs.length, 1)
+                    ),
+                  })}
+                  contenteditable="false"
+                  @mousedown=${this._stopInputEvent}
+                  @click=${this._stopInputEvent}
+                >
+                  ${repeat(
+                    todoFieldDefs,
+                    field => field.key,
+                    field =>
+                      html`<input
+                        class=${
+                          field.type === 'number' || field.type === 'progress'
+                            ? 'affine-list-todo-field-input affine-list-todo-field-input-number'
+                            : 'affine-list-todo-field-input'
+                        }
+                        data-todo-field-key=${field.key}
+                        data-todo-field-type=${field.type}
+                        .value=${String(
+                          this.model.props.todoFieldValues?.[field.key] ?? ''
+                        )}
+                        .size=${
+                          todoFieldLayout === 'inline'
+                            ? this.getTodoFieldInputSize(
+                                this.model.props.todoFieldValues?.[field.key],
+                                field.label
+                              )
+                            : 1
+                        }
+                        placeholder=${field.label}
+                        inputmode=${
+                          field.type === 'number' || field.type === 'progress'
+                            ? 'decimal'
+                            : 'text'
+                        }
+                        @input=${this._onTodoCostInput}
+                      />`
+                  )}
+                </span>`
+              : nothing
+          }
         </div>
 
         ${children} ${widgets}
