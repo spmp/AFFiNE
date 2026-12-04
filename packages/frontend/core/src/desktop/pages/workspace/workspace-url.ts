@@ -1,3 +1,7 @@
+import { yjsGetPath, yjsObserve } from '@toeverything/infra';
+import { distinctUntilChanged, map, type Observable, switchMap } from 'rxjs';
+import type { Doc as YDoc } from 'yjs';
+
 /**
  * F-38: a workspace can be in the address by name as well as by id:
  * `/workspace/aorangi-notes/…` and `/workspace/<id>/…` open the same
@@ -42,4 +46,34 @@ export function findWorkspaceForUrl<T extends { id: string; name?: string }>(
   if (!wanted) return undefined;
   const named = workspaces.filter(w => toWorkspaceSlug(w.name) === wanted);
   return named.length === 1 ? named[0] : undefined;
+}
+
+/**
+ * Per-workspace setting "Use workspace name in URL", in the workspace root
+ * doc's synced `meta` map, so it is the same on every device. Off by
+ * default.
+ */
+const USE_NAME_IN_URL_KEY = 'useNameInUrl';
+
+export function readUseNameInUrl(rootYDoc: YDoc): boolean {
+  return rootYDoc.getMap('meta').get(USE_NAME_IN_URL_KEY) === true;
+}
+
+export function setUseNameInUrl(rootYDoc: YDoc, on: boolean) {
+  rootYDoc.getMap('meta').set(USE_NAME_IN_URL_KEY, on);
+}
+
+export function nameInUrlSetting$(rootYDoc: YDoc): Observable<boolean> {
+  return yjsGetPath(rootYDoc.getMap('meta'), USE_NAME_IN_URL_KEY).pipe(
+    switchMap(yjsObserve),
+    map(value => value === true),
+    distinctUntilChanged()
+  );
+}
+
+/** The address with the workspace part replaced by its name. */
+export function addressWithWorkspaceName(pathname: string, slug: string) {
+  const match = pathname.match(/^\/workspace\/[^/]+(\/.*)?$/);
+  if (!match) return null;
+  return `/workspace/${encodeURIComponent(slug)}${match[1] ?? ''}`;
 }
