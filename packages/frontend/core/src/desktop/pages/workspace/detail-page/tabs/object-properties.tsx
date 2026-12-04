@@ -1,14 +1,11 @@
-import {
-  ConnectorElementModel,
-  NoteBlockModel,
-  ShapeElementModel,
-} from '@blocksuite/affine/model';
 import type { EditorHost } from '@blocksuite/affine/std';
 import {
   GfxControllerIdentifier,
   type GfxModel,
 } from '@blocksuite/affine/std/gfx';
 import { useEffect, useRef, useState } from 'react';
+
+import { hasObjectProperties } from './object-properties.utils';
 
 type PropertiesModalElement = HTMLElement & {
   host: EditorHost;
@@ -34,14 +31,7 @@ export const EditorObjectPropertiesPanel = ({
     const selected = gfx.selection.selectedElements as GfxModel[];
     if (selected.length !== 1) return null;
     const model = selected[0];
-    if (
-      !(model instanceof ShapeElementModel) &&
-      !(model instanceof ConnectorElementModel) &&
-      !(model instanceof NoteBlockModel)
-    ) {
-      return null;
-    }
-    return model;
+    return hasObjectProperties(model) ? model : null;
   };
 
   useEffect(() => {
@@ -61,16 +51,23 @@ export const EditorObjectPropertiesPanel = ({
       }, 120);
     });
 
-    const s2 = gfx.surface?.elementUpdated.subscribe(payload => {
+    const refreshIfSelected = (id: string) => {
       const current = getSupportedSelection(editor);
       if (!current) return;
-      if (payload.id !== current.id) return;
+      if (id !== current.id) return;
       if (refreshTimerRef.current) {
         window.clearTimeout(refreshTimerRef.current);
       }
       refreshTimerRef.current = window.setTimeout(() => {
         setRefreshVersion(v => v + 1);
       }, 120);
+    };
+    const s2 = gfx.surface?.elementUpdated.subscribe(payload =>
+      refreshIfSelected(payload.id)
+    );
+    // Frames and notes are blocks: their changes come from the store.
+    const s3 = editor.std.store.slots.blockUpdated.subscribe(payload => {
+      if (payload.type === 'update') refreshIfSelected(payload.id);
     });
 
     return () => {
@@ -84,6 +81,7 @@ export const EditorObjectPropertiesPanel = ({
       }
       s1.unsubscribe();
       s2?.unsubscribe();
+      s3.unsubscribe();
     };
   }, [editor]);
 
