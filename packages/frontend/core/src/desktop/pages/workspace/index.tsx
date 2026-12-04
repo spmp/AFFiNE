@@ -40,6 +40,7 @@ import { AppContainer } from '../../components/app-container';
 import { PageNotFound } from '../404';
 import { WorkspaceLayout } from './layouts/workspace-layout';
 import { SharePage } from './share/share-page';
+import { useWorkspaceNameInAddress } from './use-workspace-name-in-address';
 import { findWorkspaceForUrl } from './workspace-url';
 
 declare global {
@@ -235,7 +236,7 @@ export const Component = (): ReactElement => {
 
   return (
     <FrameworkScope scope={server?.scope}>
-      <WorkspacePage meta={meta} />
+      <WorkspacePage meta={meta} workspaces={workspaces} />
     </FrameworkScope>
   );
 };
@@ -253,13 +254,21 @@ const DNDContextProvider = ({ children }: PropsWithChildren) => {
   );
 };
 
-const WorkspacePage = ({ meta }: { meta: WorkspaceMetadata }) => {
+const WorkspacePage = ({
+  meta,
+  workspaces,
+}: {
+  meta: WorkspaceMetadata;
+  workspaces: { id: string; name?: string }[];
+}) => {
   const { workspacesService, globalContextService } = useServices({
     WorkspacesService,
     GlobalContextService,
   });
 
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
+  // "Use workspace name in URL" (F-38).
+  useWorkspaceNameInAddress(workspace, workspaces);
 
   useLayoutEffect(() => {
     const ref = workspacesService.open({ metadata: meta });

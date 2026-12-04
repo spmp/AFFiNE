@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { Doc as YDoc } from 'yjs';
 
-import { findWorkspaceForUrl, toWorkspaceSlug } from '../workspace-url';
+import {
+  addressWithWorkspaceName,
+  findWorkspaceForUrl,
+  nameInUrlSetting$,
+  readUseNameInUrl,
+  setUseNameInUrl,
+  toWorkspaceSlug,
+} from '../workspace-url';
 
 // F-38: a workspace can be in the address by name (/workspace/aorangi-notes/…)
 // as well as by id; ids keep working.
@@ -54,5 +62,32 @@ describe('findWorkspaceForUrl (F-38)', () => {
   it('nothing else matches', () => {
     expect(findWorkspaceForUrl('nope', list)).toBeUndefined();
     expect(findWorkspaceForUrl('%E0%A4%A', list)).toBeUndefined();
+  });
+});
+
+describe('the "Use workspace name in URL" setting and address (F-38)', () => {
+  it('is stored in the workspace root doc meta, off by default, and observable', async () => {
+    const rootYDoc = new YDoc();
+    expect(readUseNameInUrl(rootYDoc)).toBe(false);
+    const seen: boolean[] = [];
+    const sub = nameInUrlSetting$(rootYDoc).subscribe(v => seen.push(v));
+    setUseNameInUrl(rootYDoc, true);
+    expect(readUseNameInUrl(rootYDoc)).toBe(true);
+    setUseNameInUrl(rootYDoc, false);
+    sub.unsubscribe();
+    expect(seen).toEqual([false, true, false]);
+  });
+
+  it('puts the name in place of the workspace part of the address', () => {
+    expect(
+      addressWithWorkspaceName('/workspace/ws-1/doc-1', 'jaspers-notes')
+    ).toBe('/workspace/jaspers-notes/doc-1');
+    expect(addressWithWorkspaceName('/workspace/ws-1', 'jaspers-notes')).toBe(
+      '/workspace/jaspers-notes'
+    );
+    expect(addressWithWorkspaceName('/workspace/ws-1/all', 'māori-kupu')).toBe(
+      `/workspace/${encodeURIComponent('māori-kupu')}/all`
+    );
+    expect(addressWithWorkspaceName('/sign-in', 'x')).toBeNull();
   });
 });
