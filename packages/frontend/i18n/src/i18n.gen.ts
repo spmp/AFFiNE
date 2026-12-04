@@ -9043,6 +9043,28 @@ export function useAFFiNEI18N(): {
       */
     ["com.affine.settings.workspace.storage.unused-blobs.delete.warning"](): string;
     /**
+      * `Address`
+      */
+    ["com.affine.settings.workspace.address.title"](): string;
+    /**
+      * `Use workspace name in URL`
+      */
+    ["com.affine.settings.workspace.address.use-name.title"](): string;
+    /**
+      * `In the browser's address bar, show this workspace by name ({{name}}) instead of its id. Links you copy or share keep the id, so they keep working if the workspace is renamed.`
+      */
+    ["com.affine.settings.workspace.address.use-name.description"](options: {
+        readonly name: string;
+    }): string;
+    /**
+      * `This workspace's name has no letters or digits, so the address keeps the id.`
+      */
+    ["com.affine.settings.workspace.address.use-name.no-name"](): string;
+    /**
+      * `Another workspace has the same name, so the address keeps the id.`
+      */
+    ["com.affine.settings.workspace.address.use-name.shared-name"](): string;
+    /**
       * `Join Failed`
       */
     ["com.affine.fail-to-join-workspace.title"](): string;
