@@ -12,6 +12,7 @@ import { ArrowRightSmallIcon } from '@blocksuite/icons/rc';
 import { FrameworkScope, useService } from '@toeverything/infra';
 import { useCallback } from 'react';
 
+import { AddressPanel } from './address';
 import { DeleteLeaveWorkspace } from './delete-leave-workspace';
 import { EnableCloudPanel } from './enable-cloud';
 import { LabelsPanel } from './labels';
@@ -62,6 +63,7 @@ export const WorkspaceSettingDetail = ({
           )}
         </SettingRow>
       </SettingWrapper>
+      <AddressPanel />
       <TemplateDocSetting />
       <SharingPanel />
       <SettingWrapper>
