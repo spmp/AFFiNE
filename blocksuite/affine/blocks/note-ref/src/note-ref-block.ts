@@ -533,10 +533,15 @@ export class NoteRefBlockComponent extends BlockComponent<NoteRefBlockModel> {
    * pointerdown/focusin could still race), but it does fix the overwhelmingly
    * common case: the copy you just clicked/tapped into becomes "the"
    * registered one for as long as you keep working in it.
+   *
+   * Only blocks of this std: the subtree can hold other editor hosts (e.g.
+   * a frame embed whose read-only preview draws this same note again), and
+   * registering their copies sent the caret and scroll to the preview
+   * (F-45).
    */
   private readonly _reclaimViewRegistration = () => {
     this.querySelectorAll<BlockComponent>('[data-block-id]').forEach(el => {
-      this.std.view.setBlock(el);
+      if (el.std === this.std) this.std.view.setBlock(el);
     });
   };
 
