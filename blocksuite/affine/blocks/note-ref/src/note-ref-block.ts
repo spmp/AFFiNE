@@ -461,40 +461,61 @@ export class NoteRefBlockComponent extends BlockComponent<NoteRefBlockModel> {
    * has its own entirely separate selection system, so this reactive
    * approach doesn't apply there (see `_observeForCrossDocRangeExclusion`).
    */
+  // Whether the subtree is currently excluded; null until first applied.
+  private _rangeExcluded: boolean | null = null;
+
+  /**
+   * Re-checks the exclusion on a selection change. Blocks are only touched
+   * when the state flips: the cursor moving within the reference (every
+   * keystroke) costs one lookup per selected block, not a walk of the
+   * whole note.
+   */
   private readonly _updateRangeQueryExclusion = () => {
-    const descendants = Array.from(
+    const ids = new Set<string>();
+    for (const sel of this.std.selection.value) {
+      ids.add(sel.blockId);
+      if (sel.is(TextSelection) && sel.to) ids.add(sel.to.blockId);
+    }
+    const allInside =
+      ids.size > 0 &&
+      Array.from(ids).every(
+        id => !!this.querySelector(`[data-block-id="${CSS.escape(id)}"]`)
+      );
+    const excluded = !allInside;
+    if (excluded === this._rangeExcluded) return;
+    this._rangeExcluded = excluded;
+    this._applyRangeQueryExclusion(
       this.querySelectorAll<HTMLElement>('[data-block-id]')
     );
-    if (descendants.length === 0) return;
+  };
 
-    const selections = this.std.selection.value;
-    const referencedBlockIds = new Set<string>();
-    for (const sel of selections) {
-      referencedBlockIds.add(sel.blockId);
-      if (sel.is(TextSelection) && sel.to) {
-        referencedBlockIds.add(sel.to.blockId);
+  private _applyRangeQueryExclusion(elements: Iterable<HTMLElement>) {
+    for (const el of elements) {
+      if (this._rangeExcluded) {
+        el.setAttribute(RANGE_QUERY_EXCLUDE_ATTR, 'true');
+      } else {
+        el.removeAttribute(RANGE_QUERY_EXCLUDE_ATTR);
       }
     }
-
-    const descendantIds = new Set(descendants.map(el => el.dataset.blockId));
-    const allInside =
-      referencedBlockIds.size > 0 &&
-      Array.from(referencedBlockIds).every(id => descendantIds.has(id));
-
-    descendants.forEach(el => {
-      if (allInside) {
-        el.removeAttribute(RANGE_QUERY_EXCLUDE_ATTR);
-      } else {
-        el.setAttribute(RANGE_QUERY_EXCLUDE_ATTR, 'true');
-      }
-    });
-  };
+  }
 
   private _observeForRangeQueryExclusion() {
     this._rangeExcludeObserver?.disconnect();
+    this._rangeExcluded = null;
     this._updateRangeQueryExclusion();
-    this._rangeExcludeObserver = new MutationObserver(() => {
-      this._updateRangeQueryExclusion();
+    // Blocks rendered later (a new line, a re-render) get the current
+    // state; nothing else needs revisiting.
+    this._rangeExcludeObserver = new MutationObserver(records => {
+      if (this._rangeExcluded === null) return;
+      const added: HTMLElement[] = [];
+      for (const record of records) {
+        record.addedNodes.forEach(node => {
+          if (!(node instanceof HTMLElement)) return;
+          if (node.dataset.blockId) added.push(node);
+          added.push(...node.querySelectorAll<HTMLElement>('[data-block-id]'));
+        });
+      }
+      if (added.length) this._applyRangeQueryExclusion(added);
     });
     this._rangeExcludeObserver.observe(this, {
       childList: true,
@@ -935,9 +956,10 @@ export class NoteRefBlockComponent extends BlockComponent<NoteRefBlockModel> {
           const before = this._previewStore;
           this._maybeRefreshPreview();
           if (this._previewStore !== before) this.requestUpdate();
-        } else {
-          this.requestUpdate();
         }
+        // Same-doc: the canonical's children are rendered reactively
+        // (`renderBlock` reads them), so a re-render here only repeated
+        // that work, for the whole note, after every change to the doc.
       }, 100);
     };
     refDoc.spaceDoc.on('update', onTargetDocUpdate);
