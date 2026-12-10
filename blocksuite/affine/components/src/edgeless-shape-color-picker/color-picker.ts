@@ -76,11 +76,6 @@ function normalizeGradientDirection(direction?: string): GradientDirection {
   return 'none';
 }
 
-const PANEL_MEMORY = new Map<
-  string,
-  { tabType: TabType; colorType: ColorType }
->();
-
 export class EdgelessShapeColorPicker extends WithDisposable(
   SignalWatcher(LitElement)
 ) {
@@ -171,13 +166,6 @@ export class EdgelessShapeColorPicker extends WithDisposable(
   colorType$ = signal<ColorType>('fillColor');
   fillMode$ = signal<FillMode>('fill');
   gradientDirection$ = signal<GradientDirection>('none');
-
-  private _persistPanelMemory() {
-    PANEL_MEMORY.set(this.memoryKey, {
-      tabType: this.tabType$.peek(),
-      colorType: this.colorType$.peek(),
-    });
-  }
 
   readonly #pickFillColor = (e: ColorEvent) => {
     e.stopPropagation();
@@ -287,7 +275,6 @@ export class EdgelessShapeColorPicker extends WithDisposable(
       this.tabType$.value = 'custom';
       this.colorType$.value = type;
     });
-    this._persistPanelMemory();
   }
 
   get fillColorWithoutAlpha() {
@@ -305,16 +292,7 @@ export class EdgelessShapeColorPicker extends WithDisposable(
   }
 
   override firstUpdated() {
-    const memory = PANEL_MEMORY.get(this.memoryKey);
-    if (memory) {
-      batch(() => {
-        this.tabType$.value = memory.tabType;
-        this.colorType$.value =
-          this.strokeOnly && memory.colorType === 'fillColor'
-            ? 'strokeColor'
-            : memory.colorType;
-      });
-    } else if (this.strokeOnly) {
+    if (this.strokeOnly) {
       this.colorType$.value = 'strokeColor';
     }
 
@@ -326,8 +304,10 @@ export class EdgelessShapeColorPicker extends WithDisposable(
       this.menuButton,
       'toggle',
       (e: CustomEvent<boolean>) => {
-        if (!e.detail) {
-          this._persistPanelMemory();
+        // Every menu opens on the normal sections (stroke width, stroke,
+        // fill); the custom colour picker is a step inside it.
+        if (!e.detail && this.tabType$.peek() === 'custom') {
+          this.tabType$.value = 'normal';
         }
       }
     );
@@ -414,9 +394,11 @@ export class EdgelessShapeColorPicker extends WithDisposable(
               .value=${fillDisplayColor}
               .theme=${theme}
               .palettes=${palettes}
-              @select=${fillMode === 'gradient'
-                ? this.#pickGradientFinalColor
-                : this.#pickFillColor}
+              @select=${
+                fillMode === 'gradient'
+                  ? this.#pickGradientFinalColor
+                  : this.#pickFillColor
+              }
             >
               ${when(enableCustomColor, () => {
                 const isCustomColor = this.#calcCustomButtonState(
@@ -449,15 +431,17 @@ export class EdgelessShapeColorPicker extends WithDisposable(
                   item => item.key,
                   item =>
                     html`<editor-icon-button
-                      class="direction-button ${item.key === 'none'
-                        ? 'none'
-                        : ''} ${effectiveGradientDirection === item.key
-                        ? 'active'
-                        : ''}"
+                      class="direction-button ${
+                        item.key === 'none' ? 'none' : ''
+                      } ${
+                        effectiveGradientDirection === item.key ? 'active' : ''
+                      }"
                       data-direction=${item.key}
-                      .tooltip=${item.key === 'none'
-                        ? 'No gradient direction'
-                        : `Gradient ${item.label}`}
+                      .tooltip=${
+                        item.key === 'none'
+                          ? 'No gradient direction'
+                          : `Gradient ${item.label}`
+                      }
                       @click=${(e: MouseEvent) => {
                         e.preventDefault();
                         e.stopPropagation();
@@ -593,9 +577,6 @@ export class EdgelessShapeColorPicker extends WithDisposable(
 
   @property({ attribute: false })
   accessor strokeOnly = false;
-
-  @property({ attribute: false })
-  accessor memoryKey = 'shape';
 
   @query('editor-menu-button')
   accessor menuButton!: EditorMenuButton;
