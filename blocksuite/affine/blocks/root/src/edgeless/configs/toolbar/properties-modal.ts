@@ -1,5 +1,7 @@
 import { EdgelessCRUDIdentifier } from '@blocksuite/affine-block-surface';
+import type { PickColorEvent } from '@blocksuite/affine-components/color-picker';
 import {
+  type Color,
   ConnectorElementModel,
   ConnectorLabelOffsetAnchor,
   ConnectorMode,
@@ -12,6 +14,7 @@ import {
   LineWidth,
   NOTE_SHADOWS,
   NoteBlockModel,
+  resolveColor,
   ShapeElementModel,
   ShapeStyle,
   ShapeType,
@@ -20,7 +23,11 @@ import {
   TextResizing,
   TextVerticalAlign,
 } from '@blocksuite/affine-model';
-import { EditPropsStore } from '@blocksuite/affine-shared/services';
+import {
+  EditPropsStore,
+  FeatureFlagService,
+  ThemeProvider,
+} from '@blocksuite/affine-shared/services';
 import { fontSMStyle, fontXSStyle } from '@blocksuite/affine-shared/styles';
 import { unsafeCSSVarV2 } from '@blocksuite/affine-shared/theme';
 import { stopPropagation } from '@blocksuite/affine-shared/utils';
@@ -344,6 +351,10 @@ export class PropertiesModal extends SignalWatcher(WithDisposable(LitElement)) {
       gap: 8px;
     }
 
+    .property-row edgeless-color-picker-button {
+      justify-self: start;
+    }
+
     .property-row.multiline {
       align-items: start;
     }
@@ -408,12 +419,6 @@ export class PropertiesModal extends SignalWatcher(WithDisposable(LitElement)) {
       outline: none;
     }
 
-    .color-input-wrapper {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-    }
-
     .property-textarea {
       min-height: 72px;
       resize: vertical;
@@ -466,14 +471,6 @@ export class PropertiesModal extends SignalWatcher(WithDisposable(LitElement)) {
     .marker-button[data-selected='true'] {
       border-color: ${unsafeCSSVarV2('input/border/active')};
       background: ${unsafeCSSVarV2('layer/background/secondary')};
-    }
-
-    .color-preview {
-      width: 24px;
-      height: 24px;
-      border-radius: 4px;
-      border: 1px solid ${unsafeCSSVarV2('layer/insideBorder/border')};
-      cursor: pointer;
     }
 
     .checkbox-wrapper {
@@ -795,40 +792,42 @@ export class PropertiesModal extends SignalWatcher(WithDisposable(LitElement)) {
     `;
   }
 
+  /**
+   * A colour row: the same palette + custom picker as a single-colour
+   * toolbar control (pen, connector), so the panel and the toolbars offer
+   * the same colours and store them the same way (theme-aware values).
+   */
   private _renderColorRow(
     label: string,
-    value: string | { normal: string } | { dark: string; light: string },
-    onChange: (value: string) => void
+    value: Color,
+    onChange: (value: Color) => void
   ) {
-    const resolvedValue =
-      typeof value === 'string'
-        ? value
-        : 'normal' in value
-          ? value.normal
-          : value.light;
+    const std = this.host.std;
+    const theme = std.get(ThemeProvider).edgeless$.value;
+    const enableCustomColor = std.store
+      .get(FeatureFlagService)
+      .getFlag('enable_color_picker');
+    const onPick = (e: PickColorEvent) => {
+      if (e.type === 'pick') {
+        onChange(e.detail.value);
+      } else {
+        // One undo step for a drag on the custom picker.
+        std.store.captureSync();
+      }
+    };
     return html`
       <div class="property-row">
         <label class="property-label">${label}</label>
-        <div class="color-input-wrapper">
-          <div
-            class="color-preview"
-            style="background-color: ${resolvedValue}"
-            @click=${(e: Event) => {
-              const input = (e.target as HTMLElement)
-                .nextElementSibling as HTMLInputElement;
-              input?.click();
-            }}
-          ></div>
-          <input
-            type="color"
-            class="property-input"
-            .value=${resolvedValue}
-            @input=${(e: Event) => {
-              const target = e.target as HTMLInputElement;
-              onChange(target.value);
-            }}
-          />
-        </div>
+        <edgeless-color-picker-button
+          aria-label=${label}
+          .label=${label}
+          .pick=${onPick}
+          .color=${resolveColor(value, theme)}
+          .theme=${theme}
+          .originalColor=${value}
+          .enableCustomColor=${enableCustomColor}
+          .square=${true}
+        ></edgeless-color-picker-button>
       </div>
     `;
   }
@@ -1152,46 +1151,48 @@ export class PropertiesModal extends SignalWatcher(WithDisposable(LitElement)) {
           ${this._renderCheckboxRow('Shadow', shadowEnabled, value =>
             this._updateProperty('shadow', value ? shadowValue : null)
           )}
-          ${shadowEnabled
-            ? html`
-                ${this._renderNumberRow(
-                  'Shadow blur',
-                  shadowValue.blur,
-                  value =>
-                    this._updateProperty('shadow', {
-                      ...shadowValue,
-                      blur: value,
-                    })
-                )}
-                ${this._renderNumberRow(
-                  'Shadow offset X',
-                  shadowValue.offsetX,
-                  value =>
-                    this._updateProperty('shadow', {
-                      ...shadowValue,
-                      offsetX: value,
-                    })
-                )}
-                ${this._renderNumberRow(
-                  'Shadow offset Y',
-                  shadowValue.offsetY,
-                  value =>
-                    this._updateProperty('shadow', {
-                      ...shadowValue,
-                      offsetY: value,
-                    })
-                )}
-                ${this._renderColorRow(
-                  'Shadow color',
-                  shadowValue.color,
-                  value =>
-                    this._updateProperty('shadow', {
-                      ...shadowValue,
-                      color: value,
-                    })
-                )}
-              `
-            : null}
+          ${
+            shadowEnabled
+              ? html`
+                  ${this._renderNumberRow(
+                    'Shadow blur',
+                    shadowValue.blur,
+                    value =>
+                      this._updateProperty('shadow', {
+                        ...shadowValue,
+                        blur: value,
+                      })
+                  )}
+                  ${this._renderNumberRow(
+                    'Shadow offset X',
+                    shadowValue.offsetX,
+                    value =>
+                      this._updateProperty('shadow', {
+                        ...shadowValue,
+                        offsetX: value,
+                      })
+                  )}
+                  ${this._renderNumberRow(
+                    'Shadow offset Y',
+                    shadowValue.offsetY,
+                    value =>
+                      this._updateProperty('shadow', {
+                        ...shadowValue,
+                        offsetY: value,
+                      })
+                  )}
+                  ${this._renderColorRow(
+                    'Shadow color',
+                    shadowValue.color,
+                    value =>
+                      this._updateProperty('shadow', {
+                        ...shadowValue,
+                        color: value,
+                      })
+                  )}
+                `
+              : null
+          }
         `
       )}
       ${this._renderSection(
@@ -1287,14 +1288,16 @@ export class PropertiesModal extends SignalWatcher(WithDisposable(LitElement)) {
             model.maxWidth !== false,
             value => this._updateProperty('maxWidth', value ? 240 : false)
           )}
-          ${model.maxWidth !== false
-            ? this._renderNumberRow(
-                'Max width',
-                model.maxWidth,
-                value => this._updateProperty('maxWidth', value),
-                { min: 1, max: 2000, step: 1 }
-              )
-            : null}
+          ${
+            model.maxWidth !== false
+              ? this._renderNumberRow(
+                  'Max width',
+                  model.maxWidth,
+                  value => this._updateProperty('maxWidth', value),
+                  { min: 1, max: 2000, step: 1 }
+                )
+              : null
+          }
         `
       )}
       ${this._renderSection(
@@ -1743,13 +1746,15 @@ export class PropertiesModal extends SignalWatcher(WithDisposable(LitElement)) {
                 enabled ? model.props.background : undefined
               )
           )}
-          ${pageBackgroundEnabled
-            ? this._renderColorRow(
-                'In-page background color',
-                model.props.pageBackgroundOverride ?? model.props.background,
-                value => this._updateProperty('pageBackgroundOverride', value)
-              )
-            : null}
+          ${
+            pageBackgroundEnabled
+              ? this._renderColorRow(
+                  'In-page background color',
+                  model.props.pageBackgroundOverride ?? model.props.background,
+                  value => this._updateProperty('pageBackgroundOverride', value)
+                )
+              : null
+          }
           ${this._renderCheckboxRow(
             'In-page border',
             pageBorderEnabled,
@@ -1879,18 +1884,24 @@ export class PropertiesModal extends SignalWatcher(WithDisposable(LitElement)) {
       <div class="header">
         <span class="title">${elementType} Properties</span>
       </div>
-      ${isShape
-        ? this._renderShapeProperties(this.model as ShapeElementModel)
-        : null}
-      ${isConnector
-        ? this._renderConnectorProperties(this.model as ConnectorElementModel)
-        : null}
-      ${isFrame
-        ? this._renderFrameProperties(this.model as FrameBlockModel)
-        : null}
-      ${isNote
-        ? this._renderNoteProperties(this.model as NoteBlockModel)
-        : null}
+      ${
+        isShape
+          ? this._renderShapeProperties(this.model as ShapeElementModel)
+          : null
+      }
+      ${
+        isConnector
+          ? this._renderConnectorProperties(this.model as ConnectorElementModel)
+          : null
+      }
+      ${
+        isFrame
+          ? this._renderFrameProperties(this.model as FrameBlockModel)
+          : null
+      }
+      ${
+        isNote ? this._renderNoteProperties(this.model as NoteBlockModel) : null
+      }
     `;
 
     if (this.inline) {

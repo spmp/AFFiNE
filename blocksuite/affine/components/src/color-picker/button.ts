@@ -1,5 +1,6 @@
 import type { Color, ColorScheme, Palette } from '@blocksuite/affine-model';
 import { DefaultTheme, resolveColor } from '@blocksuite/affine-model';
+import { cssVarV2 } from '@blocksuite/affine-shared/theme';
 import type { ColorEvent } from '@blocksuite/affine-shared/utils';
 import { WithDisposable } from '@blocksuite/global/lit';
 import { html, LitElement } from 'lit';
@@ -91,18 +92,34 @@ export class EdgelessColorPickerButton extends WithDisposable(LitElement) {
             .tooltip=${this.tooltip || this.label}
           >
             ${when(
-              this.isText,
-              () => html`
-                <edgeless-text-color-icon
-                  .color=${this.colorWithoutAlpha}
-                ></edgeless-text-color-icon>
-              `,
-              () => html`
-                <edgeless-color-button
-                  .color=${this.colorWithoutAlpha}
-                  .hollowCircle=${this.hollowCircle}
-                ></edgeless-color-button>
-              `
+              this.square,
+              () => html`<span
+                class="square-swatch"
+                style=${styleMap({
+                  display: 'block',
+                  width: '24px',
+                  height: '24px',
+                  boxSizing: 'border-box',
+                  borderRadius: '4px',
+                  border: `1px solid ${cssVarV2('layer/insideBorder/border')}`,
+                  background: this.colorWithoutAlpha,
+                })}
+              ></span>`,
+              () =>
+                when(
+                  this.isText,
+                  () => html`
+                    <edgeless-text-color-icon
+                      .color=${this.colorWithoutAlpha}
+                    ></edgeless-text-color-icon>
+                  `,
+                  () => html`
+                    <edgeless-color-button
+                      .color=${this.colorWithoutAlpha}
+                      .hollowCircle=${this.hollowCircle}
+                    ></edgeless-color-button>
+                  `
+                )
             )}
           </editor-icon-button>
         `}
@@ -177,6 +194,10 @@ export class EdgelessColorPickerButton extends WithDisposable(LitElement) {
 
   @property({ attribute: false })
   accessor hollowCircle: boolean = false;
+
+  /** Show the colour as a small square swatch (e.g. in a property list). */
+  @property({ attribute: false })
+  accessor square = false;
 
   @property({ attribute: false })
   accessor isText!: boolean;
