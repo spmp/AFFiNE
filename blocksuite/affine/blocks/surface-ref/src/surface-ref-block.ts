@@ -10,6 +10,7 @@ import { ViewExtensionManagerIdentifier } from '@blocksuite/affine-ext-loader';
 import { RefNodeSlotsProvider } from '@blocksuite/affine-inline-reference';
 import {
   FrameBlockModel,
+  NoteBlockModel,
   type SurfaceRefBlockModel,
 } from '@blocksuite/affine-model';
 import {
@@ -40,7 +41,13 @@ import {
   type GfxModel,
   GfxPrimitiveElementModel,
 } from '@blocksuite/std/gfx';
-import type { BaseSelection, ExtensionType, Store } from '@blocksuite/store';
+import type {
+  BaseSelection,
+  BlockModel,
+  ExtensionType,
+  Query,
+  Store,
+} from '@blocksuite/store';
 import { effect, signal } from '@preact/signals-core';
 import { css, html, nothing } from 'lit';
 import { query } from 'lit/decorators.js';
@@ -111,6 +118,53 @@ export class SurfaceRefBlockComponent extends BlockComponent<SurfaceRefBlockMode
   `;
 
   private _previewDoc: Store | null = null;
+
+  // Ids of the notes the preview leaves out (see `_previewStore`), joined,
+  // so a change that keeps the same set doesn't rebuild the preview.
+  private _previewHiddenKey = '';
+
+  /**
+   * The read-only store the preview renders. A preview shows only the
+   * referenced element's area, but rendering the doc's whole tree put
+   * every note on the board into it, live: each keystroke anywhere
+   * re-rendered a copy in every frame embed. Notes that don't overlap
+   * the referenced element are hidden from the store, so they get no
+   * components at all.
+   */
+  private _previewStore(doc: Store['doc'] | null | undefined): Store | null {
+    if (!doc) {
+      this._previewHiddenKey = '';
+      return null;
+    }
+    const referenced = this._referencedModel;
+    const hidden: string[] = [];
+    if (referenced) {
+      const bound = referenced.elementBound;
+      const store =
+        referenced instanceof GfxBlockElementModel
+          ? referenced.store
+          : doc.getStore({ readonly: true });
+      for (const note of store.getModelsByFlavour('affine:note')) {
+        if (!(note instanceof NoteBlockModel)) continue;
+        if (bound.isOverlapWithBound(note.elementBound)) continue;
+        // The note and everything in it: in loose mode a displayed block
+        // displays its ancestors again.
+        const collect = (model: BlockModel) => {
+          hidden.push(model.id);
+          model.children.forEach(collect);
+        };
+        collect(note);
+      }
+    }
+    hidden.sort();
+    this._previewHiddenKey = hidden.join(',');
+    if (!hidden.length) return doc.getStore({ readonly: true });
+    const query: Query = {
+      mode: 'loose',
+      match: hidden.map(id => ({ id, viewType: 'hidden' as const })),
+    };
+    return doc.getStore({ readonly: true, query });
+  }
 
   private _runtimePreviewExt: ExtensionType[] = [];
 
@@ -234,10 +288,62 @@ export class SurfaceRefBlockComponent extends BlockComponent<SurfaceRefBlockMode
         referencedModel && referencedModel.xywh ? referencedModel : null;
       // TODO(@L-Sun): clear query cache
       const doc = this.store.workspace.getDoc(docId);
-      this._previewDoc = doc?.getStore({ readonly: true }) ?? null;
+      this._previewDoc = this._previewStore(doc);
     };
 
     init();
+
+    // Re-check which notes the preview leaves out when a note or the
+    // referenced element moves, or blocks are added or removed.
+    let refreshHidden: ReturnType<typeof setTimeout> | null = null;
+    const scheduleHiddenRefresh = () => {
+      if (refreshHidden) return;
+      refreshHidden = setTimeout(() => {
+        refreshHidden = null;
+        const referenced = this._referencedModel;
+        if (!referenced || !this._previewDoc) return;
+        const before = this._previewHiddenKey;
+        const next = this._previewStore(this._previewDoc.doc);
+        if (this._previewHiddenKey !== before) {
+          this._previewDoc = next;
+          this.requestUpdate();
+        }
+      }, 100);
+    };
+    this._disposables.add(() => {
+      if (refreshHidden) clearTimeout(refreshHidden);
+    });
+    const watchedStore =
+      this._referencedModel instanceof GfxBlockElementModel
+        ? this._referencedModel.store
+        : this.store;
+    this._disposables.add(
+      watchedStore.slots.blockUpdated.subscribe(payload => {
+        // Blocks added to or removed from a hidden note change the set.
+        if (payload.type !== 'update') {
+          scheduleHiddenRefresh();
+          return;
+        }
+        if (payload.flavour === 'affine:note') {
+          if (payload.props.key === 'xywh') scheduleHiddenRefresh();
+          return;
+        }
+        if (
+          payload.type === 'update' &&
+          payload.id === this.model.props.reference &&
+          payload.props.key === 'xywh'
+        ) {
+          scheduleHiddenRefresh();
+        }
+      })
+    );
+    if (this._referencedModel instanceof GfxPrimitiveElementModel) {
+      this._disposables.add(
+        this._referencedModel.surface.elementUpdated.subscribe(({ id }) => {
+          if (id === this.model.props.reference) scheduleHiddenRefresh();
+        })
+      );
+    }
 
     this._disposables.add(
       this.model.propsUpdated.subscribe(payload => {
