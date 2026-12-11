@@ -2,7 +2,10 @@ import type { EdgelessRootBlockComponent } from '@blocksuite/affine/blocks/root'
 import { getConnectionLocationsForElement } from '@blocksuite/affine/gfx/connector';
 import { mountShapeTextEditor, ShapeTool } from '@blocksuite/affine/gfx/shape';
 import type { ShapeElementModel } from '@blocksuite/affine/model';
-import { GfxControllerIdentifier } from '@blocksuite/std/gfx';
+import {
+  GfxControllerIdentifier,
+  InteractivityIdentifier,
+} from '@blocksuite/std/gfx';
 import { beforeEach, describe, expect, test } from 'vitest';
 
 import { wait } from '../utils/common.js';
@@ -51,5 +54,69 @@ describe('point shape', () => {
     mountShapeTextEditor(point, root);
     await wait();
     expect(document.querySelector('edgeless-shape-text-editor')).toBeNull();
+  });
+
+  // Box selection picks every element whose bound touches the box, so a
+  // connector attached to a point was always selected with it.
+  describe('box selection around a point with a connector', () => {
+    async function pointWithConnector() {
+      const point = await clickPointTool(300, 300);
+      const rectId = service.crud.addElement('shape', {
+        shapeType: 'rect',
+        xywh: '[600, 300, 100, 100]',
+        index: service.generateIndex(),
+      })!;
+      const connectorId = service.crud.addElement('connector', {
+        source: { id: point.id },
+        target: { id: rectId },
+        index: service.generateIndex(),
+      })!;
+      await wait();
+      return { point, connectorId };
+    }
+
+    function boxSelect(x: number, y: number, w: number, h: number) {
+      const box = {
+        x,
+        y,
+        w,
+        h,
+        startX: x,
+        startY: y,
+        endX: x + w,
+        endY: y + h,
+      };
+      return editor.std
+        .get(InteractivityIdentifier)
+        .handleBoxSelection({ box })
+        .map(e => e.id);
+    }
+
+    test('a box around just the dot selects only the dot', async () => {
+      const { point, connectorId } = await pointWithConnector();
+      const ids = boxSelect(point.x - 6, point.y - 6, 22, 22);
+      expect(ids).toContain(point.id);
+      expect(ids).not.toContain(connectorId);
+    });
+
+    test('a box across the line still selects the connector', async () => {
+      const { connectorId } = await pointWithConnector();
+      const path = (
+        service.crud.getElementById(connectorId) as unknown as {
+          absolutePath: number[][];
+        }
+      ).absolutePath;
+      const [a, b] = [path[0], path[path.length - 1]];
+      const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      const ids = boxSelect(mid[0] - 20, mid[1] - 20, 40, 40);
+      expect(ids).toEqual([connectorId]);
+    });
+
+    test('a box around the whole connector selects both', async () => {
+      const { point, connectorId } = await pointWithConnector();
+      const ids = boxSelect(point.x - 50, point.y - 50, 1000, 1000);
+      expect(ids).toContain(point.id);
+      expect(ids).toContain(connectorId);
+    });
   });
 });

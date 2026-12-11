@@ -1,10 +1,13 @@
 import {
   type ConnectorElementModel,
   LocalShapeElementModel,
+  ShapeElementModel,
+  ShapeType,
 } from '@blocksuite/affine-model';
 import { Bound, serializeXYWH, Vec } from '@blocksuite/global/gfx';
 import type { PointerEventState } from '@blocksuite/std';
 import {
+  type BoxSelectionContext,
   type DragEndContext,
   type DragMoveContext,
   type DragStartContext,
@@ -33,6 +36,45 @@ export class ConnectorElementView extends GfxElementModelView<ConnectorElementMo
 
     this.model.moveTo(currentBound.moveDelta(dx, dy));
   };
+
+  /**
+   * A connector attached to a Point (E3): the stretch of line that starts at
+   * the dot and runs inside the box doesn't count, so a box around just the
+   * dot selects only the dot. The connector is selected when its line is in
+   * the box anywhere else, or lies wholly inside it. Other connectors keep
+   * the default (any overlap).
+   */
+  override onBoxSelected({ box }: BoxSelectionContext) {
+    const isPoint = (id?: string) => {
+      const el = id ? this.gfx.getElementById(id) : null;
+      return (
+        el instanceof ShapeElementModel && el.shapeType === ShapeType.Point
+      );
+    };
+    const fromPoint = isPoint(this.model.source?.id);
+    const toPoint = isPoint(this.model.target?.id);
+    if (!fromPoint && !toPoint) return;
+
+    const bound = Bound.from(box);
+    const path = this.model.absolutePath;
+    const inside: boolean[] = [];
+    for (let i = 0; i < path.length - 1; i++) {
+      const steps = Math.max(1, Math.ceil(Vec.dist(path[i], path[i + 1]) / 4));
+      for (let k = i === 0 ? 0 : 1; k <= steps; k++) {
+        inside.push(
+          bound.containsPoint(Vec.lrp(path[i], path[i + 1], k / steps))
+        );
+      }
+    }
+    if (inside.every(Boolean)) return;
+
+    let from = 0;
+    let to = inside.length - 1;
+    if (fromPoint) while (from <= to && inside[from]) from++;
+    if (toPoint) while (to >= from && inside[to]) to--;
+    for (let i = from; i <= to; i++) if (inside[i]) return;
+    return false;
+  }
 
   override onCreated(): void {
     super.onCreated();
