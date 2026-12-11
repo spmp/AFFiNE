@@ -457,11 +457,14 @@ export class EdgelessShapeTextEditor extends WithDisposable(ShadowlessElement) {
     // Unconstrained auto width, or "Wrap text" off: lines don't wrap.
     const noWrap =
       (autoWidth && !constrainedAutoWidth) || this.element.textWrap === false;
+    // Only auto width lets the editor size itself to the text; otherwise it
+    // is as wide as the shape, so typing shows the final wrapping and
+    // alignment (fit-content made "None" a single left-anchored row).
     const editorWidth = constrainedAutoWidth
       ? 'max-content'
-      : textResizing === TextResizing.AUTO_HEIGHT
-        ? rect.width + 'px'
-        : 'fit-content';
+      : autoWidth
+        ? 'fit-content'
+        : rect.width + 'px';
     const color = this.std
       .get(ThemeProvider)
       .generateColorProperty(this.element.color, '#000000');
