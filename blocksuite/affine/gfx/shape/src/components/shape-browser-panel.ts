@@ -74,6 +74,7 @@ const SHAPE_CATEGORY_MAP: Record<string, ShapeCategory> = {
   internalStorage: 'general',
   logicAnd: 'general',
   logicOr: 'general',
+  point: 'general',
   flowchartProcess: 'flowchart',
   flowchartDecision: 'flowchart',
   flowchartData: 'flowchart',
@@ -149,7 +150,7 @@ const SHAPE_CONFIG_BY_NAME = AllShapeConfig.reduce(
   >
 );
 
-const SHAPE_BROWSER_ITEMS: ShapeBrowserItem[] = [
+export const SHAPE_BROWSER_ITEMS: ShapeBrowserItem[] = [
   {
     id: 'rectangle',
     category: 'general',
@@ -923,9 +924,9 @@ export class EdgelessShapeBrowserPanel extends WithDisposable(LitElement) {
             cat => cat.id,
             cat => html`
               <div
-                class="category-entry ${effectiveCategory === cat.id
-                  ? 'selected'
-                  : ''}"
+                class="category-entry ${
+                  effectiveCategory === cat.id ? 'selected' : ''
+                }"
                 @click=${() => this._selectCategory(cat.id)}
                 @pointerdown=${() => {
                   this._captureSearchKeys = false;
@@ -939,34 +940,40 @@ export class EdgelessShapeBrowserPanel extends WithDisposable(LitElement) {
         <div class="shapes-viewport">
           <div class="shapes-scrollcontent" data-scrollable>
             <div class="shapes-list">
-              ${shapesInCategory.length > 0
-                ? repeat(
-                    shapesInCategory,
-                    item => item.id,
-                    ({ name, generalIcon, tooltip, stencilName }) => html`
-                      <div
-                        class="shape-item ${this.selectedShape === name &&
-                        this.selectedStencilName === stencilName
-                          ? 'active'
-                          : ''}"
-                        @click=${() => this._onSelect(name, stencilName)}
-                        @pointerdown=${() => {
-                          this._captureSearchKeys = false;
-                        }}
-                      >
-                        ${stencilName
-                          ? renderStencilIcon(
-                              stencilName,
-                              name === ShapeType.DrawioStencil
-                            )
-                          : generalIcon}
-                        <span class="shape-name">${tooltip}</span>
-                      </div>
-                    `
-                  )
-                : html`<div class="empty-state">
-                    No shapes in this category
-                  </div>`}
+              ${
+                shapesInCategory.length > 0
+                  ? repeat(
+                      shapesInCategory,
+                      item => item.id,
+                      ({ name, generalIcon, tooltip, stencilName }) => html`
+                        <div
+                          class="shape-item ${
+                            this.selectedShape === name &&
+                            this.selectedStencilName === stencilName
+                              ? 'active'
+                              : ''
+                          }"
+                          @click=${() => this._onSelect(name, stencilName)}
+                          @pointerdown=${() => {
+                            this._captureSearchKeys = false;
+                          }}
+                        >
+                          ${
+                            stencilName
+                              ? renderStencilIcon(
+                                  stencilName,
+                                  name === ShapeType.DrawioStencil
+                                )
+                              : generalIcon
+                          }
+                          <span class="shape-name">${tooltip}</span>
+                        </div>
+                      `
+                    )
+                  : html`<div class="empty-state">
+                      No shapes in this category
+                    </div>`
+              }
             </div>
           </div>
           <overlay-scrollbar></overlay-scrollbar>

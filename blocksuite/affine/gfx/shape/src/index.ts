@@ -1,4 +1,5 @@
 export * from './adapter';
+export { SHAPE_BROWSER_ITEMS } from './components/shape-browser-panel';
 export * from './consts';
 export * from './draggable';
 export * from './drawio';

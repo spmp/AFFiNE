@@ -124,13 +124,6 @@ export const ShapeComponentConfig: Config[] = [
     disabled: false,
   },
   {
-    name: ShapeType.Point,
-    generalIcon: PointIcon,
-    scribbledIcon: PointIcon,
-    tooltip: 'Point',
-    disabled: false,
-  },
-  {
     name: ShapeType.Diamond,
     generalIcon: DiamondIcon(),
     scribbledIcon: ScribbledDiamondIcon,
@@ -265,6 +258,13 @@ export const ExtendedShapeConfig: Config[] = [
     generalIcon: LogicOrIcon,
     scribbledIcon: LogicOrIcon,
     tooltip: 'OR',
+    disabled: false,
+  },
+  {
+    name: ShapeType.Point,
+    generalIcon: PointIcon,
+    scribbledIcon: PointIcon,
+    tooltip: 'Point',
     disabled: false,
   },
   {

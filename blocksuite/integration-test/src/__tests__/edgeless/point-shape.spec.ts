@@ -3,7 +3,12 @@ import {
   getConnectionLocationsForElement,
   pointRingHit,
 } from '@blocksuite/affine/gfx/connector';
-import { mountShapeTextEditor, ShapeTool } from '@blocksuite/affine/gfx/shape';
+import {
+  mountShapeTextEditor,
+  SHAPE_BROWSER_ITEMS,
+  ShapeComponentConfig,
+  ShapeTool,
+} from '@blocksuite/affine/gfx/shape';
 import type { ShapeElementModel } from '@blocksuite/affine/model';
 import {
   GfxControllerIdentifier,
@@ -148,5 +153,14 @@ describe('point shape', () => {
       expect(at(4)).toBe('ring');
       expect(at(20)).toBe(null);
     }
+  });
+
+  test('Point is in the shape browser General shapes, not the quick shape picker', () => {
+    expect(ShapeComponentConfig.map(c => c.name)).not.toContain('point');
+    const names = SHAPE_BROWSER_ITEMS.map(i => i.name);
+    const item = SHAPE_BROWSER_ITEMS.find(i => i.name === 'point');
+    expect(item?.category).toBe('general');
+    // Right after OR.
+    expect(names.indexOf('point')).toBe(names.indexOf('logicOr') + 1);
   });
 });
