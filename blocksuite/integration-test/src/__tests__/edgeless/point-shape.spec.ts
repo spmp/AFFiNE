@@ -1,5 +1,8 @@
 import type { EdgelessRootBlockComponent } from '@blocksuite/affine/blocks/root';
-import { getConnectionLocationsForElement } from '@blocksuite/affine/gfx/connector';
+import {
+  getConnectionLocationsForElement,
+  pointRingHit,
+} from '@blocksuite/affine/gfx/connector';
 import { mountShapeTextEditor, ShapeTool } from '@blocksuite/affine/gfx/shape';
 import type { ShapeElementModel } from '@blocksuite/affine/model';
 import {
@@ -118,5 +121,32 @@ describe('point shape', () => {
       expect(ids).toContain(point.id);
       expect(ids).toContain(connectorId);
     });
+  });
+
+  test('clicking just outside the small dot still hits it', async () => {
+    const point = await clickPointTool(300, 300);
+    const gfx = editor.std.get(GfxControllerIdentifier);
+    const zoom = gfx.viewport.zoom;
+    const [cx, cy] = point.elementBound.center;
+    const near = gfx.getElementByPoint(cx + 5 + 4 / zoom, cy);
+    const far = gfx.getElementByPoint(cx + 5 + 20 / zoom, cy);
+    expect(near?.id).toBe(point.id);
+    expect(far?.id).not.toBe(point.id);
+  });
+
+  // Pressing on the dot selects/moves it; pressing on the ring just
+  // outside it starts a connector (the anchor at the centre used to start
+  // a connector from anywhere on the dot).
+  test('the dot moves, the ring just outside it connects, at any zoom', async () => {
+    const point = await clickPointTool(300, 300);
+    const [cx, cy] = point.elementBound.center;
+    for (const zoom of [0.5, 1, 2]) {
+      const at = (screenPx: number) =>
+        pointRingHit(point, [cx + 5 + screenPx / zoom, cy], zoom);
+      expect(pointRingHit(point, [cx, cy], zoom)).toBe('dot');
+      expect(at(-1)).toBe('dot');
+      expect(at(4)).toBe('ring');
+      expect(at(20)).toBe(null);
+    }
   });
 });

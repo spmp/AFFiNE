@@ -2,6 +2,7 @@ import { OverlayIdentifier } from '@blocksuite/affine-block-surface';
 import {
   type ConnectionOverlay,
   ConnectorTool,
+  pointRingHit,
 } from '@blocksuite/affine-gfx-connector';
 import { DEFAULT_CONNECTOR_MODE } from '@blocksuite/affine-model';
 import { EditPropsStore } from '@blocksuite/affine-shared/services';
@@ -58,6 +59,26 @@ export class EdgelessConnectorAnchorsWidget extends WidgetComponent {
       this._clearOverlay();
       return false;
     }
+    // A Point (E3): the dot itself selects and moves; the ring just outside
+    // it starts a connector from its centre node.
+    const zoom = gfx.viewport.zoom;
+    if (pointRingHit(element, element.elementBound.center, zoom) === 'dot') {
+      const onRing = pointRingHit(element, [x, y], zoom) === 'ring';
+      const center = element.elementBound.center;
+      this._hoveredElement = element;
+      this._hoverHighlight = onRing ? center : null;
+      this._hoverConnection = onRing ? result : null;
+      this._overlay!.highlightPoint = null;
+      this._overlay!.pointRing = { element, active: onRing };
+      (
+        this._overlay as ConnectionOverlay & {
+          _renderer?: { refresh?: () => void };
+        }
+      )._renderer?.refresh?.();
+      return true;
+    }
+    this._overlay!.pointRing = null;
+
     const radius = isTouch ? 14 : 8;
     const points = this._overlay?.points ?? [];
     let nearestPoint: IVec | null = null;
@@ -244,7 +265,19 @@ export class EdgelessConnectorAnchorsWidget extends WidgetComponent {
           this._hoverHighlight[1]
         );
         const dist = Vec.dist([state.x, state.y], highlightView);
-        if (dist > (isTouch ? 14 : 8)) {
+        const onPointRing =
+          pointRingHit(
+            this._hoveredElement,
+            gfx.viewport.toModelCoord(state.x, state.y),
+            gfx.viewport.zoom
+          ) === 'ring';
+        const isPoint =
+          pointRingHit(
+            this._hoveredElement,
+            this._hoveredElement.elementBound.center,
+            gfx.viewport.zoom
+          ) === 'dot';
+        if (isPoint ? !onPointRing : dist > (isTouch ? 14 : 8)) {
           if (isTouch) {
             this._clearOverlay();
           }

@@ -1,5 +1,9 @@
 export * from './adapter';
-export { getConnectionLocationsForElement } from './connector-anchor-utils';
+export {
+  getConnectionLocationsForElement,
+  POINT_RING_WIDTH,
+  pointRingHit,
+} from './connector-anchor-utils';
 export * from './connector-manager';
 export * from './connector-tool';
 export * from './connector-watcher';

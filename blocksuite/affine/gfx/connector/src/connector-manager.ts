@@ -59,6 +59,7 @@ import {
   getConnectionLocationsForElement,
   getNearestConnectableAnchor,
   isConnectorWithLabel,
+  POINT_RING_WIDTH,
 } from './connector-anchor-utils.js';
 import { computePoints } from './connector-routing-points.js';
 
@@ -417,6 +418,9 @@ export class ConnectionOverlay extends Overlay {
 
   highlightPoint: IVec | null = null;
 
+  /** A hovered Point (E3): its connect ring, emphasised when under the pointer. */
+  pointRing: { element: GfxModel; active: boolean } | null = null;
+
   points: IVec[] = [];
 
   sourceBounds: IBound | null = null;
@@ -452,6 +456,7 @@ export class ConnectionOverlay extends Overlay {
   _clearRect() {
     this.points = [];
     this.highlightPoint = null;
+    this.pointRing = null;
     this._renderer?.refresh();
   }
 
@@ -481,8 +486,25 @@ export class ConnectionOverlay extends Overlay {
       renderRect(ctx, this.targetBounds, color, lineWidth);
     }
 
+    const ring = this.pointRing;
+    const ringCenter = ring?.element.elementBound.center;
+    if (ring && ringCenter) {
+      const r =
+        ring.element.elementBound.w / 2 + (1 + POINT_RING_WIDTH / 2) / zoom;
+      ctx.globalAlpha = ring.active ? 0.9 : 0.5;
+      ctx.beginPath();
+      ctx.arc(ringCenter[0], ringCenter[1], r, 0, PI2);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = (ring.active ? POINT_RING_WIDTH : 2) / zoom;
+      ctx.stroke();
+      ctx.closePath();
+      ctx.globalAlpha = 0.3;
+    }
+
     // Keep lineWidth at 1px instead of 2px for thinner strokes
     this.points.forEach(p => {
+      // The ring replaces the anchor drawn on top of a hovered point.
+      if (ringCenter && Vec.dist(p, ringCenter) < 1e-6) return;
       ctx.beginPath();
       ctx.arc(p[0], p[1], radius, 0, PI2);
       ctx.fillStyle = 'white';

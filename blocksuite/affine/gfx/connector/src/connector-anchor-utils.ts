@@ -6,6 +6,7 @@ import {
   type BrushElementModel,
   ConnectorElementModel,
   type GroupElementModel,
+  ShapeElementModel,
   ShapeType,
 } from '@blocksuite/affine-model';
 import type { IBound, IVec } from '@blocksuite/global/gfx';
@@ -668,4 +669,31 @@ function closestPoint(
   const rst = points.map(p => ({ p, d: Vec.dist(p, point) }));
   rst.sort((a, b) => a.d - b.d);
   return rst[0].p;
+}
+
+/** Width, in screen pixels, of the ring around a Point that starts a connector. */
+export const POINT_RING_WIDTH = 8;
+
+/**
+ * Where the pointer is relative to a Point (E3): on the dot (select / move
+ * it), on the ring just outside it (start a connector), or elsewhere.
+ * Distances are in screen pixels, so the ring is the same at any zoom.
+ */
+export function pointRingHit(
+  element: GfxModel,
+  pointer: IVec,
+  zoom: number
+): 'dot' | 'ring' | null {
+  if (
+    !(element instanceof ShapeElementModel) ||
+    element.shapeType !== ShapeType.Point
+  ) {
+    return null;
+  }
+  const bound = element.elementBound;
+  const distance = Vec.dist(pointer, bound.center) * zoom;
+  const dotRadius = (bound.w / 2) * zoom;
+  if (distance <= dotRadius + 1) return 'dot';
+  if (distance <= dotRadius + 1 + POINT_RING_WIDTH) return 'ring';
+  return null;
 }
