@@ -529,10 +529,12 @@ export class ConnectionOverlay extends Overlay {
   }
 
   /**
-   * Render the connector at the given point. It will try to find
-   * the closest connectable element and render the connector. If the
-   * point is not close to any connectable element, it will just render
-   * the connector at the given point.
+   * Render the connector at the given point. For each visible connectable
+   * whose bound (expanded by 10) contains the point, the end attaches:
+   * 1. to an anchor, when the point is within 8 screen px of it;
+   * 2. to the nearest outline point, when within 8 px of the outline;
+   * 3. to the element as a whole, when the point is inside its body.
+   * 4. Otherwise the end stays floating at the given point.
    * @param point the point to render the connector
    * @param excludedIds the ids of the elements that should be excluded
    * @returns the connection result
@@ -563,11 +565,11 @@ export class ConnectionOverlay extends Overlay {
       const pointerViewCoord = context.viewport.toViewCoord(point[0], point[1]);
 
       let shortestDistance = Number.POSITIVE_INFINITY;
-      let j = 0;
+      let nearestAnchor: (typeof anchors)[number] | null = null;
 
       this.points = anchors.map(a => a.point);
 
-      for (; j < len; j++) {
+      for (let j = 0; j < len; j++) {
         const anchor = anchors[j];
         const anchorViewCoord = context.viewport.toViewCoord(
           anchor.point[0],
@@ -576,16 +578,22 @@ export class ConnectionOverlay extends Overlay {
         const d = Vec.dist(anchorViewCoord, pointerViewCoord);
         if (d < shortestDistance) {
           shortestDistance = d;
-          target.push(connectable);
-          this.highlightPoint = anchor.point;
-          result = {
-            id: connectable.id,
-            position: anchor.coord,
-          };
+          nearestAnchor = anchor;
         }
       }
 
-      if (shortestDistance < 8 && result) break;
+      // Only a close anchor wins: the nearest one used to be taken however
+      // far away whenever the point was in the search box, so an end could
+      // not float beside a shape (E4).
+      if (nearestAnchor && shortestDistance < 8) {
+        this.highlightPoint = nearestAnchor.point;
+        target.push(connectable);
+        result = {
+          id: connectable.id,
+          position: nearestAnchor.coord,
+        };
+        break;
+      }
 
       // if not, check if closes to bound
       const nearestPoint = connectable.getNearestPoint(point);
