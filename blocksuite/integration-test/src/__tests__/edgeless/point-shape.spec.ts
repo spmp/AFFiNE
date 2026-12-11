@@ -158,7 +158,7 @@ describe('point shape', () => {
 
   test('Point is in the shape browser General shapes, not the quick shape picker', () => {
     expect(ShapeComponentConfig.map(c => c.name)).not.toContain('point');
-    const names = SHAPE_BROWSER_ITEMS.map(i => i.name);
+    const names: string[] = SHAPE_BROWSER_ITEMS.map(i => i.name);
     const item = SHAPE_BROWSER_ITEMS.find(i => i.name === 'point');
     expect(item?.category).toBe('general');
     // Right after OR.
