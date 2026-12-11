@@ -717,7 +717,13 @@ export class PropertiesModal extends SignalWatcher(WithDisposable(LitElement)) {
         >
           ${options.map(
             option =>
-              html`<option value=${String(option.value)}>
+              // Mark the selected option itself: on first render the
+              // select's value is set before its options exist, so the
+              // panel showed the first option instead of the value.
+              html`<option
+                value=${String(option.value)}
+                ?selected=${String(option.value) === String(value)}
+              >
                 ${option.label}
               </option>`
           )}
