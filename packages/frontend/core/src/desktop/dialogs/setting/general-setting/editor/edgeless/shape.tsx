@@ -24,6 +24,7 @@ import {
   ShapeType,
   StrokeStyle,
   TextAlign,
+  TextResizing,
 } from '@blocksuite/affine/model';
 import type { EditorHost } from '@blocksuite/affine/std';
 import type { Store } from '@blocksuite/affine/store';
@@ -66,6 +67,13 @@ type MindmapPaletteSizeSetting =
   | '9'
   | '10'
   | '11';
+
+const NEW_SHAPE_DEFAULT_KEYS = [
+  'shape:rect',
+  'shape:ellipse',
+  'shape:roundedRect',
+  'shape:triangle',
+] as const;
 
 export const ShapeSettings = () => {
   const t = useI18n();
@@ -192,6 +200,37 @@ export const ShapeSettings = () => {
       });
     },
     [editorSetting, currentShape]
+  );
+
+  // Whether new shapes grow to fit their text: one default for every
+  // shape type (stored in each type's defaults; a shape's own Properties
+  // "Text resizing" overrides it). Auto height is the existing behaviour.
+  const textResizingItems = useMemo<RadioItem[]>(
+    () => [
+      { value: String(TextResizing.AUTO_HEIGHT), label: 'Auto height' },
+      {
+        value: String(TextResizing.AUTO_WIDTH_AND_HEIGHT),
+        label: 'Width and height',
+      },
+      { value: String(TextResizing.NONE), label: 'None' },
+    ],
+    []
+  );
+
+  const textResizing = String(
+    settings['shape:rect'].textResizing ?? TextResizing.AUTO_HEIGHT
+  );
+  const setTextResizing = useCallback(
+    (value: string) => {
+      const textResizing = Number(value) as TextResizing;
+      // New shapes take their defaults from these four keys only (every
+      // other shape type maps onto one of them, see getLastPropsKey);
+      // writing all 76 shape keys re-rendered the page 76 times.
+      NEW_SHAPE_DEFAULT_KEYS.forEach(key => {
+        editorSetting.set(key, { textResizing });
+      });
+    },
+    [editorSetting]
   );
 
   const libraryShapesItems = useMemo<RadioItem[]>(
@@ -718,6 +757,20 @@ export const ShapeSettings = () => {
           width={250}
           className={settingWrapper}
           onChange={setTextAlignment}
+        />
+      </SettingRow>
+      <SettingRow
+        name={'Resize shapes to fit text'}
+        desc={
+          'Default for all new shapes. Change one shape in its Properties (Text resizing).'
+        }
+      >
+        <RadioGroup
+          items={textResizingItems}
+          value={textResizing}
+          width={250}
+          className={settingWrapper}
+          onChange={setTextResizing}
         />
       </SettingRow>
       <SettingRow name={'Library shapes'} desc={''}>

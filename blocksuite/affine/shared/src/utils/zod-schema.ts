@@ -28,6 +28,7 @@ import {
   StrokeStyleSchema,
   TextAlign,
   TextAlignSchema,
+  TextResizing,
   TextVerticalAlign,
 } from '@blocksuite/affine-model';
 import {
@@ -168,6 +169,8 @@ const ShapeObject = {
   textAlign: TextAlignSchema,
   textHorizontalAlign: TextAlignSchema.optional(),
   textVerticalAlign: TextVerticalAlignSchema.optional(),
+  // Whether a new shape grows to fit its text (Settings -> Editor -> Shapes).
+  textResizing: z.nativeEnum(TextResizing).optional(),
   roughness: z.number(),
   stencilName: z.string().optional(),
   collapsed: z.boolean().optional(),
