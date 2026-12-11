@@ -114,6 +114,9 @@ export class EdgelessShapeTextEditor extends WithDisposable(ShadowlessElement) {
     return this.inlineEditor?.rootElement;
   }
 
+  /** Shape size when editing started (see growOnly in render). */
+  private _startSize: [number, number] | null = null;
+
   get isMindMapNode() {
     return this.element.group instanceof MindmapElementModel;
   }
@@ -457,6 +460,12 @@ export class EdgelessShapeTextEditor extends WithDisposable(ShadowlessElement) {
     // Unconstrained auto width, or "Wrap text" off: lines don't wrap.
     const noWrap =
       (autoWidth && !constrainedAutoWidth) || this.element.textWrap === false;
+    // A shape in "Width and height" grows to fit its text but never below
+    // the size it had when editing started (it used to collapse to one
+    // character); mind map nodes keep fitting their text exactly.
+    const growOnly = autoWidth && !this.isMindMapNode;
+    this._startSize ??= [rect.width, rect.height];
+    const startSize = this._startSize;
     // Only auto width lets the editor size itself to the text; otherwise it
     // is as wide as the shape, so typing shows the final wrapping and
     // alignment (fit-content made "None" a single left-anchored row).
@@ -478,8 +487,11 @@ export class EdgelessShapeTextEditor extends WithDisposable(ShadowlessElement) {
       height: 'initial',
       minHeight:
         textResizing === TextResizing.AUTO_WIDTH_AND_HEIGHT
-          ? '1em'
+          ? growOnly
+            ? `${startSize[1]}px`
+            : '1em'
           : `${rect.height}px`,
+      minWidth: growOnly ? `${startSize[0]}px` : undefined,
       maxWidth:
         textResizing === TextResizing.AUTO_WIDTH_AND_HEIGHT
           ? this.element.maxWidth

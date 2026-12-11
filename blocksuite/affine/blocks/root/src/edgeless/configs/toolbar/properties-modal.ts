@@ -71,13 +71,14 @@ const TEXT_ALIGN_OPTIONS = Object.values(TextAlign);
 const TEXT_VERTICAL_ALIGN_OPTIONS = Object.values(TextVerticalAlign);
 const FONT_STYLE_OPTIONS = Object.values(FontStyle);
 const FONT_WEIGHT_OPTIONS = Object.values(FontWeight);
+// Shapes support these modes (not Auto width, which is for text elements);
+// labels match Settings -> Editor -> Shapes.
 const TEXT_RESIZING_OPTIONS: { value: TextResizing; label: string }[] = [
   { value: TextResizing.NONE, label: 'None' },
-  { value: TextResizing.AUTO_WIDTH, label: 'Auto width' },
   { value: TextResizing.AUTO_HEIGHT, label: 'Auto height' },
   {
     value: TextResizing.AUTO_WIDTH_AND_HEIGHT,
-    label: 'Auto width and height',
+    label: 'Width and height',
   },
 ];
 const CONNECTOR_MODE_OPTIONS = [
@@ -591,6 +592,18 @@ export class PropertiesModal extends SignalWatcher(WithDisposable(LitElement)) {
       shapeModel.yMap?.set?.('textResizing', nextValue);
       this.model.textResizing = nextValue;
       crud.updateElement(this.model.id, { textResizing: nextValue });
+      // Fit the shape to its text in the new mode straight away, not only
+      // the next time the text is edited.
+      const shape = this.model;
+      import('@blocksuite/affine-gfx-shape')
+        .then(({ fitShapeToText }) => {
+          const fitted = fitShapeToText(shape);
+          if (fitted) {
+            crud.updateElement(shape.id, { xywh: fitted.serialize() });
+          }
+          this.requestUpdate();
+        })
+        .catch(console.error);
       this.requestUpdate();
       return;
     }
@@ -779,7 +792,8 @@ export class PropertiesModal extends SignalWatcher(WithDisposable(LitElement)) {
   private _renderCheckboxRow(
     label: string,
     checked: boolean,
-    onChange: (value: boolean) => void
+    onChange: (value: boolean) => void,
+    disabled = false
   ) {
     return html`
       <div class="property-row">
@@ -788,6 +802,7 @@ export class PropertiesModal extends SignalWatcher(WithDisposable(LitElement)) {
           <input
             type="checkbox"
             .checked=${checked}
+            ?disabled=${disabled}
             @change=${(e: Event) => {
               const target = e.target as HTMLInputElement;
               onChange(target.checked);
@@ -1276,7 +1291,9 @@ export class PropertiesModal extends SignalWatcher(WithDisposable(LitElement)) {
           ${this._renderCheckboxRow(
             'Wrap text',
             model.textWrap !== false,
-            value => this._updateProperty('textWrap', value)
+            value => this._updateProperty('textWrap', value),
+            // Width and height never wraps: lines widen the shape instead.
+            model.textResizing === TextResizing.AUTO_WIDTH_AND_HEIGHT
           )}
           ${this._renderNumberRow(
             'Text rotate',

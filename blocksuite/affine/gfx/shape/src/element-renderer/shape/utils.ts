@@ -15,9 +15,13 @@ import type {
   TextAlign,
   TextVerticalAlign,
 } from '@blocksuite/affine-model';
-import { CONTAINER_TITLE_SIZE, ShapeType } from '@blocksuite/affine-model';
+import {
+  CONTAINER_TITLE_SIZE,
+  ShapeType,
+  TextResizing,
+} from '@blocksuite/affine-model';
 import { FeatureFlagService } from '@blocksuite/affine-shared/services';
-import type { Bound, SerializedXYWH } from '@blocksuite/global/gfx';
+import { Bound, type SerializedXYWH } from '@blocksuite/global/gfx';
 import { deltaInsertsToChunks } from '@blocksuite/std/inline';
 
 import { buildCubePath, buildDocumentPath } from './paths.js';
@@ -810,4 +814,34 @@ export function fitContent(shape: ShapeElementModel) {
   if (shape.xywh !== newXYWH) {
     shape.xywh = newXYWH as SerializedXYWH;
   }
+}
+
+/**
+ * The bound a shape needs for its text in its "Text resizing" mode, never
+ * smaller than the shape: Auto height grows the height for the wrapped
+ * text; Width and height grows to the longest (unwrapped) line and the line
+ * count. Null when the mode keeps the size or there is no text.
+ */
+export function fitShapeToText(shape: ShapeElementModel): Bound | null {
+  if (!shape.text) return null;
+  const bound = Bound.deserialize(shape.xywh);
+  if (shape.textResizing === TextResizing.AUTO_HEIGHT) {
+    return normalizeShapeBound(shape, bound);
+  }
+  if (shape.textResizing !== TextResizing.AUTO_WIDTH_AND_HEIGHT) return null;
+
+  const [verticalPadding, horiPadding] = shape.padding;
+  const { fontFamily, fontSize, fontStyle, fontWeight } = shape;
+  const lineHeight = getLineHeight(fontFamily, fontSize, fontWeight);
+  const font = getFontString({ fontStyle, fontWeight, fontSize, fontFamily });
+  const lines = deltaInsertsToChunks(shape.text.toDelta() as TextDelta[]);
+  const widest = Math.max(
+    0,
+    ...lines.map(line =>
+      getTextWidth(line.map(delta => delta.insert).join(''), font)
+    )
+  );
+  bound.w = Math.max(bound.w, Math.ceil(widest) + horiPadding * 2);
+  bound.h = Math.max(bound.h, lineHeight * lines.length + verticalPadding * 2);
+  return bound;
 }
