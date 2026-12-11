@@ -171,6 +171,7 @@ const ShapeObject = {
   textVerticalAlign: TextVerticalAlignSchema.optional(),
   // Whether a new shape grows to fit its text (Settings -> Editor -> Shapes).
   textResizing: z.nativeEnum(TextResizing).optional(),
+  textWrap: z.boolean().optional(),
   roughness: z.number(),
   stencilName: z.string().optional(),
   collapsed: z.boolean().optional(),

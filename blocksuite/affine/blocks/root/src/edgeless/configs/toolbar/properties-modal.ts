@@ -1267,6 +1267,11 @@ export class PropertiesModal extends SignalWatcher(WithDisposable(LitElement)) {
             TEXT_RESIZING_OPTIONS,
             value => this._updateProperty('textResizing', Number(value))
           )}
+          ${this._renderCheckboxRow(
+            'Wrap text',
+            model.textWrap !== false,
+            value => this._updateProperty('textWrap', value)
+          )}
           ${this._renderNumberRow(
             'Text rotate',
             model.textRotate ?? 0,

@@ -113,6 +113,8 @@ export type ShapeProps = BaseElementProps & {
   textHorizontalAlign?: TextAlign;
   textVerticalAlign?: TextVerticalAlign;
   textResizing?: TextResizing;
+  /** Unset or true: the text wraps to the shape's width. */
+  textWrap?: boolean;
   maxWidth?: false | number;
 } & Partial<TextStyleProps>;
 
@@ -287,6 +289,10 @@ export class ShapeElementModel extends GfxPrimitiveElementModel<ShapeProps> {
 
   @field(TextResizing.AUTO_HEIGHT as TextResizing)
   accessor textResizing: TextResizing = TextResizing.AUTO_HEIGHT;
+
+  /** Unset or true: the text wraps to the shape's width. */
+  @field()
+  accessor textWrap: boolean | undefined = undefined;
 
   @field(TextVerticalAlign.Center as TextVerticalAlign)
   accessor textVerticalAlign!: TextVerticalAlign;

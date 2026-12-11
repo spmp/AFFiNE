@@ -454,6 +454,9 @@ export class EdgelessShapeTextEditor extends WithDisposable(ShadowlessElement) {
     const y = ((leftTopY - viewportY) * zoom) / viewScale;
     const autoWidth = textResizing === TextResizing.AUTO_WIDTH_AND_HEIGHT;
     const constrainedAutoWidth = autoWidth && !!this.element.maxWidth;
+    // Unconstrained auto width, or "Wrap text" off: lines don't wrap.
+    const noWrap =
+      (autoWidth && !constrainedAutoWidth) || this.element.textWrap === false;
     const editorWidth = constrainedAutoWidth
       ? 'max-content'
       : textResizing === TextResizing.AUTO_HEIGHT
@@ -508,23 +511,9 @@ export class EdgelessShapeTextEditor extends WithDisposable(ShadowlessElement) {
 
     return html` <style>
         edgeless-shape-text-editor v-text [data-v-text] {
-          overflow-wrap: ${
-            constrainedAutoWidth
-              ? 'anywhere'
-              : autoWidth
-                ? 'normal'
-                : 'anywhere'
-          };
-          word-break: ${
-            constrainedAutoWidth
-              ? 'break-word'
-              : autoWidth
-                ? 'normal'
-                : 'break-word'
-          } !important;
-          white-space: ${
-            constrainedAutoWidth ? 'pre-wrap' : autoWidth ? 'pre' : 'pre-wrap'
-          } !important;
+          overflow-wrap: ${noWrap ? 'normal' : 'anywhere'};
+          word-break: ${noWrap ? 'normal' : 'break-word'} !important;
+          white-space: ${noWrap ? 'pre' : 'pre-wrap'} !important;
         }
 
         edgeless-shape-text-editor .inline-editor {

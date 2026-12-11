@@ -48,7 +48,12 @@ import { step } from './step.js';
 import { trapezoid } from './trapezoid.js';
 import { triangle } from './triangle.js';
 import { triangleRight } from './triangle-right.js';
-import { type Colors, horizontalOffset, verticalOffset } from './utils.js';
+import {
+  type Colors,
+  horizontalOffset,
+  shapeTextWrapWidth,
+  verticalOffset,
+} from './utils.js';
 
 const shapeRenderers: Record<
   ShapeType,
@@ -332,7 +337,14 @@ function renderText(
     typeof text === 'string'
       ? [text.split('\n').map(line => ({ insert: line }))]
       : deltaInsertsToChunks(
-          wrapTextDeltas(text, font, textAreaWidth - horPadding * 2)
+          wrapTextDeltas(
+            text,
+            font,
+            shapeTextWrapWidth(
+              'textWrap' in model ? model.textWrap : undefined,
+              textAreaWidth - horPadding * 2
+            )
+          )
         );
   const horOffset = horizontalOffset(
     textAreaWidth,

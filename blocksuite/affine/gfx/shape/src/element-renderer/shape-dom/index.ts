@@ -705,8 +705,9 @@ export const shapeDomRenderer = (
         : model.textVerticalAlign === 'top'
           ? 'flex-start'
           : 'flex-end';
-    textElement.style.whiteSpace = 'pre-wrap';
-    textElement.style.wordBreak = 'break-word';
+    const wrap = model.textWrap !== false;
+    textElement.style.whiteSpace = wrap ? 'pre-wrap' : 'pre';
+    textElement.style.wordBreak = wrap ? 'break-word' : 'normal';
     textElement.style.textAlign = model.textAlign;
     textElement.style.alignmentBaseline = 'alphabetic';
     textElement.style.fontFamily = model.fontFamily;

@@ -720,6 +720,14 @@ export function verticalOffset(
       ? verticalPadding
       : height - lineHeight * lines.length - verticalPadding;
 }
+/** Width the shape's text wraps at; no limit when "Wrap text" is off. */
+export function shapeTextWrapWidth(
+  textWrap: boolean | undefined,
+  width: number
+) {
+  return textWrap === false ? Number.MAX_SAFE_INTEGER : width;
+}
+
 export function normalizeShapeBound(
   shape: ShapeElementModel,
   bound: Bound
@@ -747,7 +755,11 @@ export function normalizeShapeBound(
   }
   const deltas: TextDelta[] = (yText.toDelta() as TextDelta[]).flatMap(
     delta => ({
-      insert: wrapText(delta.insert, font, bound.w - horiPadding * 2),
+      insert: wrapText(
+        delta.insert,
+        font,
+        shapeTextWrapWidth(shape.textWrap, bound.w - horiPadding * 2)
+      ),
       attributes: delta.attributes,
     })
   ) as TextDelta[];
