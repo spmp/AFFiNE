@@ -8,6 +8,7 @@ import {
   type ConnectorElementModel,
   ConnectorMode,
   GroupElementModel,
+  PointStyle,
   ShapeElementModel,
   ShapeType,
 } from '@blocksuite/affine-model';
@@ -54,6 +55,8 @@ enum ConnectorToolMode {
 
 export type ConnectorToolOptions = {
   mode: ConnectorMode;
+  /** "Line" from the shape browser: no end styles on the new connector. */
+  line?: boolean;
 };
 
 export class ConnectorTool extends BaseTool<ConnectorToolOptions> {
@@ -95,6 +98,12 @@ export class ConnectorTool extends BaseTool<ConnectorToolOptions> {
     const id = this.gfx.surface.addElement({
       type: CanvasElementType.CONNECTOR,
       mode: this.activatedOption.mode,
+      ...(this.activatedOption.line
+        ? {
+            frontEndpointStyle: PointStyle.None,
+            rearEndpointStyle: PointStyle.None,
+          }
+        : {}),
       controllers: [],
       source: this._source,
       target: { position: this._startPoint },

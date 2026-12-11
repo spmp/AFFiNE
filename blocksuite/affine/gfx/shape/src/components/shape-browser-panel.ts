@@ -127,9 +127,29 @@ const SHAPE_CATEGORY_MAP: Record<string, ShapeCategory> = {
   mindmapSquare: 'advanced',
 };
 
+/**
+ * "Line" (E4/E7): not a shape but a straight connector with no end styles,
+ * offered in General after Point; choosing it activates the connector tool.
+ */
+export const LINE_SHAPE_NAME = 'line';
+
+const LINE_ICON = html`<svg
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+>
+  <path
+    d="M5 19L19 5"
+    stroke="currentColor"
+    stroke-width="1.6"
+    stroke-linecap="round"
+  />
+</svg>`;
+
 type ShapeBrowserItem = {
   id: string;
-  name: ShapeName;
+  name: ShapeName | typeof LINE_SHAPE_NAME;
   tooltip: string;
   category: ShapeCategory;
   categoryLabel?: string;
@@ -194,12 +214,28 @@ export const SHAPE_BROWSER_ITEMS: ShapeBrowserItem[] = [
   },
   ...AllShapeConfig.filter(
     item => !['rect', 'roundedRect', 'ellipse', 'cylinder'].includes(item.name)
-  ).map(item => ({
-    ...item,
-    id: item.name,
-    category: SHAPE_CATEGORY_MAP[item.name],
-    categoryLabel: BASE_CATEGORY_LABELS[SHAPE_CATEGORY_MAP[item.name]],
-  })),
+  ).flatMap((item): ShapeBrowserItem[] => {
+    const entry: ShapeBrowserItem = {
+      ...item,
+      id: item.name,
+      category: SHAPE_CATEGORY_MAP[item.name],
+      categoryLabel: BASE_CATEGORY_LABELS[SHAPE_CATEGORY_MAP[item.name]],
+    };
+    if (item.name !== ShapeType.Point) return [entry];
+    return [
+      entry,
+      {
+        id: LINE_SHAPE_NAME,
+        name: LINE_SHAPE_NAME,
+        tooltip: 'Line',
+        category: 'general',
+        categoryLabel: BASE_CATEGORY_LABELS.general,
+        generalIcon: LINE_ICON,
+        scribbledIcon: LINE_ICON,
+        disabled: false,
+      },
+    ];
+  }),
   ...drawioLibraryCatalog.map(entry => ({
     id: `lib:${entry.id}`,
     name: ShapeType.DrawioStencil,
@@ -593,7 +629,11 @@ export class EdgelessShapeBrowserPanel extends WithDisposable(LitElement) {
   accessor edgeless!: BlockComponent;
 
   @property({ attribute: false })
-  accessor selectedShape: ShapeName | null | undefined = undefined;
+  accessor selectedShape:
+    | ShapeName
+    | typeof LINE_SHAPE_NAME
+    | null
+    | undefined = undefined;
 
   @property({ attribute: false })
   accessor selectedStencilName: string | null | undefined = undefined;
@@ -605,7 +645,10 @@ export class EdgelessShapeBrowserPanel extends WithDisposable(LitElement) {
     this.dispatchEvent(new CustomEvent('closepanel'));
   }
 
-  private _onSelect(value: ShapeName, stencilName?: string) {
+  private _onSelect(
+    value: ShapeName | typeof LINE_SHAPE_NAME,
+    stencilName?: string
+  ) {
     this.selectedShape = value;
     this.selectedStencilName = stencilName;
     // Resolved synchronously from cache: by the time a shape is selectable

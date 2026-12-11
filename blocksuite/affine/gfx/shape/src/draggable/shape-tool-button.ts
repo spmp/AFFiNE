@@ -1,4 +1,8 @@
-import { type ShapeName, ShapeType } from '@blocksuite/affine-model';
+import {
+  ConnectorMode,
+  type ShapeName,
+  ShapeType,
+} from '@blocksuite/affine-model';
 import { EditPropsStore } from '@blocksuite/affine-shared/services';
 import { once } from '@blocksuite/affine-shared/utils';
 import { EdgelessToolbarToolMixin } from '@blocksuite/affine-widget-edgeless-toolbar';
@@ -13,7 +17,10 @@ import {
 import { css, html, LitElement } from 'lit';
 import { state } from 'lit/decorators.js';
 
-import type { EdgelessShapeBrowserPanel } from '../components/shape-browser-panel.js';
+import {
+  type EdgelessShapeBrowserPanel,
+  LINE_SHAPE_NAME,
+} from '../components/shape-browser-panel.js';
 import { ShapeTool } from '../shape-tool.js';
 import type { EdgelessShapeMenu } from './shape-menu.js';
 import type { DraggableShape } from './utils.js';
@@ -121,6 +128,16 @@ export class EdgelessShapeToolButton extends EdgelessToolbarToolMixin(
     // Handle shape selection
     panel.addEventListener('shapeselect', ((e: CustomEvent) => {
       const { shapeName, stencilName, stencilData } = e.detail;
+      // Line: a straight connector with no end styles (the connector tool,
+      // by name: this package can't import the connector package).
+      if (shapeName === LINE_SHAPE_NAME) {
+        this.setEdgelessTool(
+          { toolName: 'connector' } as never,
+          { mode: ConnectorMode.Straight, line: true } as never
+        );
+        this._closeBrowser();
+        return;
+      }
       this._syncShapeColors(shapeName, stencilName);
       this.setEdgelessTool(this.type, { shapeName, stencilName, stencilData });
       this._updateOverlay();
