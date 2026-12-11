@@ -183,6 +183,7 @@ const shapeRenderers: Record<
   rect,
   triangle,
   ellipse,
+  point: ellipse,
   triangleRight,
   hexagon,
   parallelogram,

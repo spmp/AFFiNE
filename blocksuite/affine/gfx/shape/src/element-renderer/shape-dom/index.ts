@@ -187,6 +187,7 @@ function applyShapeSpecificStyles(
       element.style.borderRadius = borderRadius;
       break;
     }
+    case 'point':
     case 'ellipse':
     case 'mindmapCentralIdea':
       element.style.borderRadius = '50%';

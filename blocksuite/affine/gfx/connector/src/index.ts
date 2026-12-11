@@ -1,4 +1,5 @@
 export * from './adapter';
+export { getConnectionLocationsForElement } from './connector-anchor-utils';
 export * from './connector-manager';
 export * from './connector-tool';
 export * from './connector-watcher';

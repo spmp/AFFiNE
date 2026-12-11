@@ -436,6 +436,8 @@ export function getConnectionLocationsForElement(
           locations: ConnectorEndpointLocationsOnDiamond,
           fromStencil: false,
         };
+      case ShapeType.Point:
+        return { locations: [[0.5, 0.5]], fromStencil: false };
       case ShapeType.Ellipse:
         return {
           locations: ConnectorEndpointLocationsOnEllipse,

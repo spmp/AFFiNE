@@ -13,6 +13,7 @@ export enum ShapeTextFontSize {
 export enum ShapeType {
   Rect = 'rect',
   Ellipse = 'ellipse',
+  Point = 'point',
   Diamond = 'diamond',
   Triangle = 'triangle',
   TriangleRight = 'triangleRight',

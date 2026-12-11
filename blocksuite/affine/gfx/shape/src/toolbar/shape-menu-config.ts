@@ -6,7 +6,7 @@ import {
   RoundedRectangleIcon,
   TriangleIcon,
 } from '@blocksuite/icons/lit';
-import type { TemplateResult } from 'lit';
+import { html, type TemplateResult } from 'lit';
 
 import {
   ActorIcon,
@@ -83,6 +83,16 @@ import {
   VerticalContainerIcon,
 } from './icons';
 
+/** A filled dot (E3). */
+const PointIcon = html`<svg
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+>
+  <circle cx="12" cy="12" r="3.5" fill="currentColor" />
+</svg>`;
+
 type Config = {
   name: ShapeToolOption['shapeName'];
   generalIcon: TemplateResult<1>;
@@ -111,6 +121,13 @@ export const ShapeComponentConfig: Config[] = [
     generalIcon: EllipseIcon(),
     scribbledIcon: ScribbledEllipseIcon,
     tooltip: 'Ellipse',
+    disabled: false,
+  },
+  {
+    name: ShapeType.Point,
+    generalIcon: PointIcon,
+    scribbledIcon: PointIcon,
+    tooltip: 'Point',
     disabled: false,
   },
   {

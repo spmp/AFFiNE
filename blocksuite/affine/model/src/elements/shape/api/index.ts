@@ -25,6 +25,7 @@ export const shapeMethods: Record<ShapeType, typeof rect> = {
   rect,
   triangle,
   ellipse,
+  point: ellipse,
   diamond,
   triangleRight,
   hexagon,

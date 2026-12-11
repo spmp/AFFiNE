@@ -58,6 +58,7 @@ export class ShapeFactory {
         return new TriangleShape(xywh, type, options, shapeStyle);
       case 'diamond':
         return new DiamondShape(xywh, type, options, shapeStyle);
+      case 'point':
       case 'ellipse':
         return new EllipseShape(xywh, type, options, shapeStyle);
       case 'triangleRight':

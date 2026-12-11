@@ -26,6 +26,7 @@ export const drawGeneralShape = (
     case 'diamond':
       shapeMethods.diamond.draw(ctx, bound);
       break;
+    case 'point':
     case 'ellipse':
       shapeMethods.ellipse.draw(ctx, bound);
       break;

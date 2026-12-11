@@ -4,7 +4,11 @@ import {
   TextUtils,
 } from '@blocksuite/affine-block-surface';
 import type { ShapeElementModel } from '@blocksuite/affine-model';
-import { MindmapElementModel, TextResizing } from '@blocksuite/affine-model';
+import {
+  MindmapElementModel,
+  ShapeType,
+  TextResizing,
+} from '@blocksuite/affine-model';
 import type { RichText } from '@blocksuite/affine-rich-text';
 import { ThemeProvider } from '@blocksuite/affine-shared/services';
 import { getSelectedRect } from '@blocksuite/affine-shared/utils';
@@ -60,6 +64,9 @@ export function mountShapeTextEditor(
     console.error('Cannot mount text editor on a non-shape element');
     return;
   }
+
+  // A point is just a dot and a node: it has no text.
+  if (updatedElement.shapeType === ShapeType.Point) return;
 
   gfx.tool.setTool(DefaultTool);
   gfx.selection.set({

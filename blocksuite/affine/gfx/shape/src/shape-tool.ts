@@ -45,6 +45,9 @@ export type ShapeToolOption = {
   stencilData?: ShapeStencilData;
 };
 
+/** Size of a new Point (E3). */
+const POINT_SIZE = 10;
+
 export class ShapeTool extends BaseTool<ShapeToolOption> {
   static override toolName: string = 'shape';
 
@@ -111,7 +114,16 @@ export class ShapeTool extends BaseTool<ShapeToolOption> {
     }
     // create a shape block when drag start
     const [modelX, modelY] = viewport.toModelCoord(e.point.x, e.point.y);
-    const bound = new Bound(modelX, modelY, width, height);
+    const isPoint = shapeType === ShapeType.Point;
+    // A point is a fixed-size dot centred on the pointer.
+    const bound = isPoint
+      ? new Bound(
+          modelX - POINT_SIZE / 2,
+          modelY - POINT_SIZE / 2,
+          POINT_SIZE,
+          POINT_SIZE
+        )
+      : new Bound(modelX, modelY, width, height);
 
     const isMindmapSubTopic = shapeType === ShapeType.MindmapSubTopic;
     const isMindmapBranch = shapeType === ShapeType.MindmapBranch;
@@ -127,10 +139,11 @@ export class ShapeTool extends BaseTool<ShapeToolOption> {
       stencilData,
       filled: isMindmapBranch
         ? false
-        : shapeName === ShapeType.DrawioStencil
+        : shapeName === ShapeType.DrawioStencil || isPoint
           ? true
           : attributes.filled,
-      fillColor: attributes.fillColor,
+      // A point is a solid dot in its stroke colour.
+      fillColor: isPoint ? attributes.strokeColor : attributes.fillColor,
       gradientFinal: attributes.gradientFinal,
       gradientDirection: attributes.gradientDirection,
       strokeColor: attributes.strokeColor,
@@ -359,6 +372,11 @@ export class ShapeTool extends BaseTool<ShapeToolOption> {
 
   override dragStart(e: PointerEventState) {
     if (this._disableOverlay) return;
+    // A point has a fixed size: dragging places it like a click.
+    if (this.activatedOption.shapeName === ShapeType.Point) {
+      this.click(e);
+      return;
+    }
     this.clearOverlay();
 
     this.doc.captureSync();

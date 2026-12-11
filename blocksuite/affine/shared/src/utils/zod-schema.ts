@@ -223,6 +223,7 @@ export const NodePropsSchema = z.object({
   // shapes
   'shape:diamond': ShapeSchema,
   'shape:ellipse': ShapeSchema,
+  'shape:point': ShapeSchema,
   'shape:rect': ShapeSchema,
   'shape:triangle': ShapeSchema,
   'shape:triangleRight': ShapeSchema,

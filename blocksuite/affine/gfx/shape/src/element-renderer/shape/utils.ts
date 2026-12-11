@@ -158,6 +158,7 @@ export function drawGeneralShape(
     case 'diamond':
       drawDiamond(ctx, 0, 0, w, h);
       break;
+    case 'point':
     case 'ellipse':
     case 'mindmapCentralIdea':
       drawEllipse(ctx, 0, 0, w, h);

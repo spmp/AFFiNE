@@ -237,6 +237,8 @@ export class ConnectorTool extends BaseTool<ConnectorToolOptions> {
           return ConnectorEndpointLocationsOnTriangle;
         case ShapeType.Diamond:
           return ConnectorEndpointLocationsOnDiamond;
+        case ShapeType.Point:
+          return [[0.5, 0.5]];
         case ShapeType.Ellipse:
           return ConnectorEndpointLocationsOnEllipse;
         case ShapeType.TriangleRight:
