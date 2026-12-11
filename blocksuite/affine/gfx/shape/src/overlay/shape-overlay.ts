@@ -41,6 +41,9 @@ const getOverlaySize = (shapeName: string) => {
       return { width: 400, height: 400, offsetX: 0, offsetY: 0 };
     case 'mindmapBranch':
       return { width: 200, height: 32, offsetX: 0, offsetY: 0 };
+    // A point (E3) is a 10x10 dot centred on the pointer, as placed.
+    case 'point':
+      return { width: 10, height: 10, offsetX: -5, offsetY: -5 };
     case 'mindmapCentralIdea':
     case 'mindmapSubTopic':
     case 'mindmapSquare':
@@ -90,7 +93,13 @@ export class ShapeOverlay extends ToolOverlay {
     ] as XYWH;
     const initialOptions = {
       ...options,
-      fill: type === 'mindmapBranch' ? 'transparent' : options.fill,
+      // A point is a solid dot in its stroke colour.
+      fill:
+        type === 'mindmapBranch'
+          ? 'transparent'
+          : type === 'point'
+            ? stroke
+            : options.fill,
     };
 
     this.shape = ShapeFactory.createShape(
@@ -112,7 +121,12 @@ export class ShapeOverlay extends ToolOverlay {
           currentTool.activatedOption;
         const newOptions = {
           ...options,
-          fill: shapeName === 'mindmapBranch' ? 'transparent' : options.fill,
+          fill:
+            shapeName === 'mindmapBranch'
+              ? 'transparent'
+              : shapeName === 'point'
+                ? options.stroke
+                : options.fill,
         };
 
         const size = getOverlaySize(shapeName);

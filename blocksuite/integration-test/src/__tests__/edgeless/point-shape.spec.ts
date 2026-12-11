@@ -7,6 +7,7 @@ import {
   mountShapeTextEditor,
   SHAPE_BROWSER_ITEMS,
   ShapeComponentConfig,
+  ShapeOverlay,
   ShapeTool,
 } from '@blocksuite/affine/gfx/shape';
 import type { ShapeElementModel } from '@blocksuite/affine/model';
@@ -162,5 +163,33 @@ describe('point shape', () => {
     expect(item?.category).toBe('general');
     // Right after OR.
     expect(names.indexOf('point')).toBe(names.indexOf('logicOr') + 1);
+  });
+
+  test('the placement preview is the dot itself: 10x10, centred, solid', () => {
+    const gfx = editor.std.get(GfxControllerIdentifier);
+    const overlay = new ShapeOverlay(
+      gfx,
+      'point',
+      {
+        seed: 1,
+        roughness: 0,
+        strokeLineDash: [],
+        stroke: '',
+        fill: '',
+      } as never,
+      {
+        shapeStyle: 'General',
+        fillColor: '#ffffff',
+        strokeColor: '#ff0000',
+      } as never
+    );
+    const shape = overlay.shape as unknown as {
+      xywh: number[];
+      options: { fill: string; stroke: string };
+    };
+    const { x, y } = overlay as unknown as { x: number; y: number };
+    expect(shape.xywh).toEqual([x - 5, y - 5, 10, 10]);
+    expect(shape.options.fill).toBe(shape.options.stroke);
+    overlay.dispose();
   });
 });
