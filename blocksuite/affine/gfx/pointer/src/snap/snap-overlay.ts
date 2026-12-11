@@ -640,8 +640,37 @@ export class SnapOverlay extends Overlay {
     );
   }
 
+  /**
+   * With snap to grid on, a moved or resized edge always lands on the
+   * grid: the value is rounded to the nearest grid line, however far away.
+   * (Grid lines used to be snap targets with the guides' threshold, so a
+   * value between two lines kept its off-grid position.)
+   */
+  private _gridDelta(value: number) {
+    const size = this._gridSize;
+    return Math.round(value / size) * size - value;
+  }
+
+  private _hasGrid() {
+    return this._snapToGrid && this._gridSize > 0;
+  }
+
+  private _clearAlignLines() {
+    this._intraGraphicAlignLines = { horizontal: [], vertical: [] };
+    this._distributedAlignLines = [];
+    this._renderer?.refresh();
+  }
+
   alignResize(position: IVec, direction: ('vertical' | 'horizontal')[]) {
     const rst = { dx: 0, dy: 0 };
+
+    if (this._hasGrid()) {
+      if (direction.includes('horizontal'))
+        rst.dx = this._gridDelta(position[0]);
+      if (direction.includes('vertical')) rst.dy = this._gridDelta(position[1]);
+      this._clearAlignLines();
+      return rst;
+    }
 
     // If both snap-to-guides and snap-to-grid are disabled, return no adjustment
     if (!this._enabled && !this._snapToGrid) {
@@ -731,6 +760,14 @@ export class SnapOverlay extends Overlay {
 
   align(bound: Bound): { dx: number; dy: number } {
     const rst = { dx: 0, dy: 0 };
+
+    if (this._hasGrid()) {
+      const [ax, ay] = this._getGridAnchorOffset(bound);
+      rst.dx = this._gridDelta(bound.x + ax);
+      rst.dy = this._gridDelta(bound.y + ay);
+      this._clearAlignLines();
+      return rst;
+    }
 
     // If both snap-to-guides and snap-to-grid are disabled, return no adjustment
     if (!this._enabled && !this._snapToGrid) {
