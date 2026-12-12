@@ -1,5 +1,8 @@
 import type { EdgelessRootBlockComponent } from '@blocksuite/affine/blocks/root';
-import { getConnectionLocationsForElement } from '@blocksuite/affine/gfx/connector';
+import {
+  getAnchors,
+  getConnectionLocationsForElement,
+} from '@blocksuite/affine/gfx/connector';
 import type {
   ConnectorElementModel,
   ShapeElementModel,
@@ -89,6 +92,18 @@ describe('shape edge nodes', () => {
     expect(list).toHaveLength(8);
     expect(list).toContainEqual([1, 0.5]);
     expect(list).toContainEqual([0.5, 0]);
+  });
+
+  // The nodes drawn and attached to (getAnchors) follow the count too, also
+  // for the shapes with their own built-in node layout.
+  test.each([
+    ['rect', 12],
+    ['cube', 18],
+    ['dataStorage', 12],
+    ['tape', 12],
+  ])('%s with 2 nodes per edge shows %i nodes', async (type, count) => {
+    const shape = await addShape(type, { edgeNodes: 2 });
+    expect(getAnchors(shape)).toHaveLength(count);
   });
 
   async function openPanel(shape: ShapeElementModel) {

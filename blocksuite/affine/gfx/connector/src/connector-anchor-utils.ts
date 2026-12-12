@@ -477,6 +477,10 @@ const getCustomLocations = (
 ): ConnectionLocationResult | null => {
   if (!('shapeType' in ele)) return null;
   const shapeType = (ele as { shapeType: ShapeType }).shapeType;
+  // A set number of nodes per edge (E9) replaces the built-in layout.
+  if (typeof (ele as { edgeNodes?: number }).edgeNodes === 'number') {
+    return null;
+  }
   switch (shapeType) {
     case ShapeType.Cube:
       return { locations: buildCubeLocations(bound), fromStencil: true };
