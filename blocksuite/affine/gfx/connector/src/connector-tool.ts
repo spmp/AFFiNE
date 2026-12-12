@@ -46,6 +46,9 @@ import {
   getConnectionLocationsForElement,
 } from './connector-manager';
 
+/** Model units: the length of a Line placed by a click (E7 UAT). */
+const LINE_CLICK_LENGTH = 100;
+
 enum ConnectorToolMode {
   // Dragging connect
   Dragging,
@@ -87,12 +90,36 @@ export class ConnectorTool extends BaseTool<ConnectorToolOptions> {
     return this.std.get(OverlayIdentifier('connection')) as ConnectionOverlay;
   }
 
+  // Line ends attach only on a node or an outline, never to a body they
+  // start or end inside (E7 UAT).
+  private get _attachOptions() {
+    return { attachInside: !this.activatedOption.line };
+  }
+
   private _createConnector() {
     if (!(this._source && this._startPoint) || !this.gfx.surface) {
       this._source = null;
       this._startPoint = null;
       return;
     }
+
+    const connector = this._addConnector(this._source, {
+      position: this._startPoint,
+    });
+    if (!connector) {
+      this._source = null;
+      this._startPoint = null;
+      return;
+    }
+
+    this._connector = connector;
+  }
+
+  private _addConnector(
+    source: Connection,
+    target: Connection
+  ): ConnectorElementModel | null {
+    if (!this.gfx.surface) return null;
 
     this.doc.captureSync();
     const id = this.gfx.surface.addElement({
@@ -105,8 +132,8 @@ export class ConnectorTool extends BaseTool<ConnectorToolOptions> {
           }
         : {}),
       controllers: [],
-      source: this._source,
-      target: { position: this._startPoint },
+      source,
+      target,
     });
 
     this.gfx.std.getOptional(TelemetryProvider)?.track('CanvasElementAdded', {
@@ -117,22 +144,18 @@ export class ConnectorTool extends BaseTool<ConnectorToolOptions> {
       type: CanvasElementType.CONNECTOR,
     });
 
-    const connector = this.gfx.getElementById(id);
-    if (!connector) {
-      this._source = null;
-      this._startPoint = null;
-      return;
-    }
-
-    this._connector = connector as ConnectorElementModel;
+    return (this.gfx.getElementById(id) as ConnectorElementModel) ?? null;
   }
 
-  override click() {
+  override click(e: PointerEventState) {
     if (this._skipClickOnce) {
       this._skipClickOnce = false;
       return;
     }
-    if (this._mode === ConnectorToolMode.Dragging) return;
+    if (this._mode === ConnectorToolMode.Dragging) {
+      if (this.activatedOption.line) this._placeLine(e);
+      return;
+    }
     if (!this._connector) return;
 
     const { id, source, target } = this._connector;
@@ -145,6 +168,20 @@ export class ConnectorTool extends BaseTool<ConnectorToolOptions> {
 
     this.gfx.tool.setTool(DefaultTool);
     this.gfx.selection.set({ elements: [focusedId] });
+  }
+
+  // A click with the Line tool places a short horizontal line; both ends
+  // float even on a shape or a node (E7 UAT).
+  private _placeLine(e: PointerEventState) {
+    const p = this.gfx.viewport.toModelCoord(e.x, e.y);
+    const connector = this._addConnector(
+      { position: p },
+      { position: [p[0] + LINE_CLICK_LENGTH, p[1]] }
+    );
+    if (!connector) return;
+
+    this.gfx.tool.setTool(DefaultTool);
+    this.gfx.selection.set({ elements: [connector.id], editing: false });
   }
 
   override deactivate() {
@@ -199,13 +236,22 @@ export class ConnectorTool extends BaseTool<ConnectorToolOptions> {
       excludedIds.push(_connector.source.id);
     }
 
-    const target = this._overlay?.renderConnector(point, excludedIds);
+    const target = this._overlay?.renderConnector(
+      point,
+      excludedIds,
+      this._attachOptions
+    );
     this.gfx.updateElement(_connector, { target });
   }
 
   override pointerDown(e: PointerEventState) {
     this._startPoint = this.gfx.viewport.toModelCoord(e.x, e.y);
-    this._source = this._overlay?.renderConnector(this._startPoint) ?? null;
+    this._source =
+      this._overlay?.renderConnector(
+        this._startPoint,
+        [],
+        this._attachOptions
+      ) ?? null;
   }
 
   override pointerMove(e: PointerEventState) {

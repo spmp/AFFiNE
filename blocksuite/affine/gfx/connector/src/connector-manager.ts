@@ -533,13 +533,21 @@ export class ConnectionOverlay extends Overlay {
    * whose bound (expanded by 10) contains the point, the end attaches:
    * 1. to an anchor, when the point is within 8 screen px of it;
    * 2. to the nearest outline point, when within 8 px of the outline;
-   * 3. to the element as a whole, when the point is inside its body.
+   * 3. to the element as a whole, when the point is inside its body
+   *    (only when `options.attachInside` is not false).
    * 4. Otherwise the end stays floating at the given point.
    * @param point the point to render the connector
    * @param excludedIds the ids of the elements that should be excluded
+   * @param options.attachInside false skips rule 3; the Line tool passes it
+   * so its ends attach only on a node or an outline (E7).
    * @returns the connection result
    */
-  renderConnector(point: IVec, excludedIds: string[] = []) {
+  renderConnector(
+    point: IVec,
+    excludedIds: string[] = [],
+    options: { attachInside?: boolean } = {}
+  ) {
+    const { attachInside = true } = options;
     const connectables = this._findConnectablesInViews();
     const context = this.gfx;
     const target = [];
@@ -616,6 +624,7 @@ export class ConnectionOverlay extends Overlay {
 
       // if not, check if in inside of the element
       if (
+        attachInside &&
         connectable.includesPoint(
           point[0],
           point[1],
