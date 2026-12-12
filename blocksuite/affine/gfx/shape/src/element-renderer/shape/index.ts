@@ -32,6 +32,10 @@ import {
   getStencilShapeData,
   loadStencilShapeData,
 } from '../../drawio/stencil-utils.js';
+import {
+  renderNodeLabels,
+  ShapeNodeLayoutIdentifier,
+} from '../../node-labels.js';
 import { actor } from './actor.js';
 import { cloud } from './cloud.js';
 import { cube } from './cube.js';
@@ -224,10 +228,23 @@ export const shape: ElementRenderer<ShapeElementModel> = (
     true
   );
   const colors = { color, fillColor, strokeColor };
+  // The shape renderers change `matrix`; node labels are placed in model
+  // coordinates from an untouched copy.
+  const modelMatrix = DOMMatrix.fromMatrix(matrix).translate(
+    -model.x,
+    -model.y
+  );
   shapeRenderers[model.shapeType](model, ctx, matrix, renderer, rc, colors);
 
   if (model.textDisplay) {
     renderText(model, ctx, colors);
+  }
+
+  if ((model as ShapeElementModel).nodeLabelsEnabled) {
+    const layout = renderer.std.getOptional(ShapeNodeLayoutIdentifier);
+    if (layout) {
+      renderNodeLabels(model, ctx, modelMatrix, layout.nodes(model), color);
+    }
   }
 };
 

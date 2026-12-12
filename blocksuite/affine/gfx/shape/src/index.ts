@@ -5,6 +5,7 @@ export * from './draggable';
 export * from './drawio';
 export * from './element-renderer';
 export * from './element-view';
+export * from './node-labels';
 export * from './overlay';
 export * from './shape-tool';
 export * from './text';

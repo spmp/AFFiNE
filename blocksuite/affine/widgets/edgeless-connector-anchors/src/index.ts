@@ -1,19 +1,29 @@
-import { OverlayIdentifier } from '@blocksuite/affine-block-surface';
+import {
+  EdgelessCRUDIdentifier,
+  OverlayIdentifier,
+} from '@blocksuite/affine-block-surface';
 import {
   type ConnectionOverlay,
   ConnectorTool,
+  getShapeNodes,
   pointRingHit,
 } from '@blocksuite/affine-gfx-connector';
-import { DEFAULT_CONNECTOR_MODE } from '@blocksuite/affine-model';
+import {
+  DEFAULT_CONNECTOR_MODE,
+  ShapeElementModel,
+} from '@blocksuite/affine-model';
 import { EditPropsStore } from '@blocksuite/affine-shared/services';
 import { stopPropagation } from '@blocksuite/affine-shared/utils';
 import type { IVec } from '@blocksuite/global/gfx';
 import { Vec } from '@blocksuite/global/gfx';
 import { WidgetComponent, WidgetViewExtension } from '@blocksuite/std';
 import { GfxControllerIdentifier, type GfxModel } from '@blocksuite/std/gfx';
-import { css, html } from 'lit';
+import { css, html, nothing } from 'lit';
 import { state } from 'lit/decorators.js';
+import { styleMap } from 'lit/directives/style-map.js';
 import { literal, unsafeStatic } from 'lit/static-html.js';
+
+type ShapeNode = ReturnType<typeof getShapeNodes>[number];
 
 export const AFFINE_EDGELESS_CONNECTOR_ANCHORS_WIDGET =
   'affine-edgeless-connector-anchors-widget';
@@ -24,8 +34,62 @@ export class EdgelessConnectorAnchorsWidget extends WidgetComponent {
       position: absolute;
       inset: 0;
       pointer-events: none;
+      /* above the selection box (z-index 1), whose resize handles would
+         otherwise cover the node label handles; only those take events */
+      z-index: 2;
+    }
+
+    /* Node labels (E11): a handle beside each node opens its text box. */
+    .node-label-handle {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      margin: -6px 0 0 -6px;
+      border-radius: 50%;
+      border: 1px solid var(--affine-primary-color);
+      background: var(--affine-background-primary-color);
+      opacity: 0.8;
+      cursor: text;
+      pointer-events: auto;
+      touch-action: none;
+    }
+
+    .node-label-handle.has-label {
+      background: var(--affine-primary-color);
+    }
+
+    .node-label-handle:hover {
+      opacity: 1;
+      transform: scale(1.3);
+    }
+
+    .node-label-editor {
+      position: absolute;
+      min-width: 60px;
+      padding: 2px 4px;
+      font: inherit;
+      font-size: 13px;
+      line-height: 1.3;
+      border: 1px solid var(--affine-primary-color);
+      border-radius: 4px;
+      background: var(--affine-background-overlay-panel-color);
+      color: var(--affine-text-primary-color);
+      resize: none;
+      outline: none;
+      pointer-events: auto;
+      field-sizing: content;
     }
   `;
+
+  /** The node label being edited (E11). */
+  @state()
+  private accessor _labelEdit: {
+    shapeId: string;
+    key: string;
+    value: string;
+  } | null = null;
+
+  private _labelEditorFocused = false;
 
   @state()
   private accessor _dragging = false;
@@ -172,6 +236,18 @@ export class EdgelessConnectorAnchorsWidget extends WidgetComponent {
     const { _disposables } = this;
     const gfx = this._gfx;
     const std = this.std;
+
+    // Label handles follow the selection, the viewport and the shape.
+    const refresh = () => this.requestUpdate();
+    _disposables.add(gfx.selection.slots.updated.subscribe(refresh));
+    _disposables.add(gfx.viewport.viewportUpdated.subscribe(refresh));
+    _disposables.add(gfx.tool.currentToolName$.subscribe(refresh));
+    _disposables.add(
+      gfx.surface$.subscribe(surface => {
+        if (!surface) return;
+        _disposables.add(surface.elementUpdated.subscribe(refresh));
+      })
+    );
     const edgeless = std.view.getBlock(std.store.root!.id);
     if (!edgeless?.host?.event) {
       return;
@@ -341,8 +417,145 @@ export class EdgelessConnectorAnchorsWidget extends WidgetComponent {
     super.disconnectedCallback();
   }
 
+  /** The single selected shape showing node label handles, if any. */
+  private _labelTarget() {
+    const gfx = this._gfx;
+    if (this._dragging) return null;
+    if (gfx.tool.currentToolName$.peek() !== 'default') return null;
+    const { selectedElements, editing } = gfx.selection;
+    if (editing || selectedElements.length !== 1) return null;
+    const shape = selectedElements[0];
+    if (!(shape instanceof ShapeElementModel) || !shape.nodeLabelsEnabled) {
+      return null;
+    }
+    const nodes = getShapeNodes(shape);
+    return nodes.length > 0 ? { shape, nodes } : null;
+  }
+
+  private _openLabelEditor(shape: ShapeElementModel, key: string) {
+    this._commitLabel();
+    this._labelEditorFocused = false;
+    this._labelEdit = {
+      shapeId: shape.id,
+      key,
+      value: shape.nodeLabels?.[key] ?? '',
+    };
+  }
+
+  /** Saves the label being edited; an empty one is removed. */
+  private _commitLabel() {
+    const edit = this._labelEdit;
+    if (!edit) return;
+    this._labelEdit = null;
+    const crud = this.std.get(EdgelessCRUDIdentifier);
+    const shape = crud.getElementById(edit.shapeId);
+    if (!(shape instanceof ShapeElementModel)) return;
+    const nodeLabels = { ...shape.nodeLabels };
+    if (edit.value.trim()) {
+      nodeLabels[edit.key] = edit.value;
+    } else {
+      delete nodeLabels[edit.key];
+    }
+    crud.updateElement(shape.id, { nodeLabels });
+  }
+
+  private readonly _onLabelKeydown = (e: KeyboardEvent) => {
+    // The canvas's shortcuts (tools, Delete) must not see the typing.
+    e.stopPropagation();
+    if (e.isComposing) return;
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      this._commitLabel();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      this._labelEdit = null;
+    }
+  };
+
+  override updated() {
+    if (this._labelEdit && !this._labelEditorFocused) {
+      const editor =
+        this.renderRoot.querySelector<HTMLTextAreaElement>(
+          '.node-label-editor'
+        );
+      if (editor) {
+        this._labelEditorFocused = true;
+        editor.focus();
+        editor.select();
+      }
+    }
+  }
+
+  /** The text box opens where the label is drawn, growing away from it. */
+  private _labelEditorStyle(node: ShapeNode, side: number) {
+    const viewport = this._gfx.viewport;
+    const dir: IVec = [node.normal[0] * side, node.normal[1] * side];
+    const gap = 6 / viewport.zoom;
+    const [x, y] = viewport.toViewCoord(
+      node.point[0] + dir[0] * gap,
+      node.point[1] + dir[1] * gap
+    );
+    const tx = dir[0] > 0.38 ? '0' : dir[0] < -0.38 ? '-100%' : '-50%';
+    const ty = dir[1] > 0.38 ? '0' : dir[1] < -0.38 ? '-100%' : '-50%';
+    return {
+      left: `${x}px`,
+      top: `${y}px`,
+      transform: `translate(${tx}, ${ty})`,
+    };
+  }
+
   override render() {
-    return html``;
+    const target = this._labelTarget();
+    if (!target) {
+      if (this._labelEdit) queueMicrotask(() => this._commitLabel());
+      return nothing;
+    }
+    const { shape, nodes } = target;
+    const viewport = this._gfx.viewport;
+    // A handle sits across the node from its label, so it never covers the
+    // text: inside the shape for outside labels (clear of the selection
+    // box's own handles and arrows), and clear of the node's hover radius.
+    const side = shape.nodeLabelPlacement === 'inside' ? 1 : -1;
+    const offset = 14 / viewport.zoom;
+    const edit = this._labelEdit?.shapeId === shape.id ? this._labelEdit : null;
+    const stop = (e: Event) => e.stopPropagation();
+
+    return html`${nodes.map(node => {
+      const [x, y] = viewport.toViewCoord(
+        node.point[0] + node.normal[0] * side * offset,
+        node.point[1] + node.normal[1] * side * offset
+      );
+      const hasLabel = Boolean(shape.nodeLabels?.[node.key]);
+      return html`<div
+          class="node-label-handle ${hasLabel ? 'has-label' : ''}"
+          data-key=${node.key}
+          title="Node label"
+          style=${styleMap({ left: `${x}px`, top: `${y}px` })}
+          @pointerdown=${(e: PointerEvent) => {
+            e.stopPropagation();
+            e.preventDefault();
+            this._openLabelEditor(shape, node.key);
+          }}
+          @click=${stop}
+        ></div>
+        ${
+          edit?.key === node.key
+            ? html`<textarea
+                class="node-label-editor"
+                rows="1"
+                style=${styleMap(this._labelEditorStyle(node, -side))}
+                .value=${edit.value}
+                @input=${(e: InputEvent) => {
+                  edit.value = (e.target as HTMLTextAreaElement).value;
+                }}
+                @keydown=${this._onLabelKeydown}
+                @keyup=${stop}
+                @pointerdown=${stop}
+                @blur=${() => this._commitLabel()}
+              ></textarea>`
+            : nothing
+        }`;
+    })}`;
   }
 }
 

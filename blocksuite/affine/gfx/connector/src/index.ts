@@ -2,6 +2,7 @@ export * from './adapter';
 export {
   defaultEdgeNodes,
   getConnectionLocationsForElement,
+  getShapeNodes,
   POINT_RING_WIDTH,
   pointRingHit,
 } from './connector-anchor-utils';

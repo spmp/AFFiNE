@@ -2,7 +2,10 @@ import {
   type ViewExtensionContext,
   ViewExtensionProvider,
 } from '@blocksuite/affine-ext-loader';
+import { ShapeNodeLayoutExtension } from '@blocksuite/affine-gfx-shape';
+import type { ShapeElementModel } from '@blocksuite/affine-model';
 
+import { getShapeNodes } from './connector-anchor-utils';
 import { ConnectionOverlay } from './connector-manager';
 import { ConnectorTool } from './connector-tool';
 import { effects } from './effects';
@@ -28,6 +31,12 @@ export class ConnectorViewExtension extends ViewExtensionProvider {
     context.register(ConnectorElementView);
     context.register(ConnectorElementRendererExtension);
     context.register(ConnectorDomRendererExtension);
+    // Where shapes draw their node labels (E11): the nodes are ours.
+    context.register(
+      ShapeNodeLayoutExtension({
+        nodes: model => getShapeNodes(model as ShapeElementModel),
+      })
+    );
     if (this.isEdgeless(context.scope)) {
       context.register(ConnectorTool);
       context.register(ConnectorFilter);

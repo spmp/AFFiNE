@@ -75,6 +75,12 @@ export type ShapeStencilData = {
   }>;
 };
 
+/** Where a node label sits: outside (default) or inside the shape. */
+export type NodeLabelPlacement = 'inside' | 'outside';
+
+/** How a node label runs: horizontal (default) or along the edge normal. */
+export type NodeLabelOrientation = 'horizontal' | 'perpendicular';
+
 export type ShapeProps = BaseElementProps & {
   shapeType: ShapeType;
   radius: number;
@@ -117,6 +123,10 @@ export type ShapeProps = BaseElementProps & {
   textWrap?: boolean;
   /** Nodes between the corners on each edge; unset keeps the shape's own. */
   edgeNodes?: number;
+  nodeLabels?: Record<string, string>;
+  nodeLabelsEnabled?: boolean;
+  nodeLabelPlacement?: NodeLabelPlacement;
+  nodeLabelOrientation?: NodeLabelOrientation;
   maxWidth?: false | number;
 } & Partial<TextStyleProps>;
 
@@ -302,6 +312,24 @@ export class ShapeElementModel extends GfxPrimitiveElementModel<ShapeProps> {
    */
   @field()
   accessor edgeNodes: number | undefined = undefined;
+
+  /**
+   * Text on the shape's connector nodes (E11), keyed by the node's relative
+   * location (`nodeLabelKey`). Shown only while `nodeLabelsEnabled`.
+   */
+  @field()
+  accessor nodeLabels: Record<string, string> | undefined = undefined;
+
+  @field()
+  accessor nodeLabelsEnabled: boolean | undefined = undefined;
+
+  /** Unset: outside. */
+  @field()
+  accessor nodeLabelPlacement: NodeLabelPlacement | undefined = undefined;
+
+  /** Unset: horizontal. */
+  @field()
+  accessor nodeLabelOrientation: NodeLabelOrientation | undefined = undefined;
 
   @field(TextVerticalAlign.Center as TextVerticalAlign)
   accessor textVerticalAlign!: TextVerticalAlign;

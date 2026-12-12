@@ -1,6 +1,8 @@
 import {
   DRAWIO_STENCIL_SHAPE_MAP,
   getStencilShapeData,
+  nodeLabelKey,
+  type ShapeNode,
 } from '@blocksuite/affine-gfx-shape';
 import {
   type BrushElementModel,
@@ -624,6 +626,41 @@ export function getConnectionLocationsForElement(
   }
 
   return { locations: ConnectorEndpointLocations, fromStencil: false };
+}
+
+/**
+ * A regular shape's connector nodes as drawn, each with a stable key and the
+ * direction out of the shape there: what node labels (E11) are placed by.
+ * Shapes without settable nodes (see `defaultEdgeNodes`) have none.
+ */
+export function getShapeNodes(ele: GfxModel): ShapeNode[] {
+  if (!('shapeType' in ele)) return [];
+  if (defaultEdgeNodes((ele as { shapeType: string }).shapeType) === null) {
+    return [];
+  }
+  const bound = Bound.deserialize(ele.xywh);
+  const { locations } =
+    getCustomLocations(ele, bound) ?? getConnectionLocationsForElement(ele);
+  const anchors = getAnchors(ele);
+  if (anchors.length !== locations.length) return [];
+
+  // The nodes run around the outline in order, so the line through a node's
+  // neighbours is the outline's direction there (a corner gets the bisector).
+  const points = anchors.map(({ point }) => [point[0], point[1]] as IVec);
+  const center = bound.center;
+  const count = points.length;
+  return points.map((point, i) => {
+    const prev = points[(i - 1 + count) % count];
+    const next = points[(i + 1) % count];
+    const tangent = Vec.sub(next, prev);
+    const outward = Vec.sub(point, center);
+    let normal: IVec =
+      count > 2 && Vec.len(tangent) > 1e-9
+        ? Vec.normalize([tangent[1], -tangent[0]])
+        : Vec.normalize(outward);
+    if (Vec.dpr(normal, outward) < 0) normal = Vec.mul(normal, -1) as IVec;
+    return { key: nodeLabelKey(locations[i]), point, normal };
+  });
 }
 
 export function getAnchors(ele: GfxModel) {

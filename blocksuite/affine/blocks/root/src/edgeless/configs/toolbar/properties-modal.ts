@@ -4,6 +4,7 @@ import {
   defaultEdgeNodes,
   getConnectionLocationsForElement,
 } from '@blocksuite/affine-gfx-connector';
+import { nodeLabelKey, parseNodeLabelKey } from '@blocksuite/affine-gfx-shape';
 import {
   type Color,
   ConnectorElementModel,
@@ -16,6 +17,8 @@ import {
   getConnectorModeName,
   isTransparent,
   LineWidth,
+  type NodeLabelOrientation,
+  type NodeLabelPlacement,
   NOTE_SHADOWS,
   NoteBlockModel,
   resolveColor,
@@ -533,6 +536,49 @@ export class PropertiesModal extends SignalWatcher(WithDisposable(LitElement)) {
     );
   }
 
+  /** E11: text on the shape's nodes, and how it is placed. */
+  private _renderNodeLabelRows(model: ShapeElementModel) {
+    if (defaultEdgeNodes(model.shapeType) === null) return nothing;
+    const crud = this.host.std.get(EdgelessCRUDIdentifier);
+    const set = (props: Partial<ShapeElementModel>) => {
+      crud.updateElement(model.id, props);
+      this.requestUpdate();
+    };
+    return html`
+      ${this._renderCheckboxRow(
+        'Node labels',
+        model.nodeLabelsEnabled ?? false,
+        value => set({ nodeLabelsEnabled: value })
+      )}
+      ${
+        model.nodeLabelsEnabled
+          ? html`
+              ${this._renderSelectRow(
+                'Label position',
+                model.nodeLabelPlacement ?? 'outside',
+                [
+                  { value: 'outside', label: 'Outside' },
+                  { value: 'inside', label: 'Inside' },
+                ],
+                value =>
+                  set({ nodeLabelPlacement: value as NodeLabelPlacement })
+              )}
+              ${this._renderSelectRow(
+                'Label direction',
+                model.nodeLabelOrientation ?? 'horizontal',
+                [
+                  { value: 'horizontal', label: 'Horizontal' },
+                  { value: 'perpendicular', label: 'Perpendicular' },
+                ],
+                value =>
+                  set({ nodeLabelOrientation: value as NodeLabelOrientation })
+              )}
+            `
+          : nothing
+      }
+    `;
+  }
+
   /**
    * Sets a shape's nodes per edge and moves each attached connector end to
    * the nearest of the new nodes, so no end is left between nodes.
@@ -546,6 +592,15 @@ export class PropertiesModal extends SignalWatcher(WithDisposable(LitElement)) {
       locations.reduce((best, node) =>
         Vec.dist(node, position) < Vec.dist(best, position) ? node : best
       );
+    // Labels move with their nodes, like connector ends (E11).
+    if (model.nodeLabels) {
+      const nodeLabels: Record<string, string> = {};
+      for (const [key, text] of Object.entries(model.nodeLabels)) {
+        const next = nodeLabelKey(nearest(parseNodeLabelKey(key)));
+        nodeLabels[next] ??= text;
+      }
+      crud.updateElement(model.id, { nodeLabels });
+    }
     for (const connector of crud.getElementsByType('connector')) {
       if (!(connector instanceof ConnectorElementModel)) continue;
       const update: Partial<Pick<ConnectorElementModel, 'source' | 'target'>> =
@@ -1054,6 +1109,10 @@ export class PropertiesModal extends SignalWatcher(WithDisposable(LitElement)) {
       'shadow',
       'stencilName',
       'edgeNodes',
+      'nodeLabels',
+      'nodeLabelsEnabled',
+      'nodeLabelPlacement',
+      'nodeLabelOrientation',
     ]);
 
     return html`
@@ -1084,7 +1143,7 @@ export class PropertiesModal extends SignalWatcher(WithDisposable(LitElement)) {
             value => this._updateProperty('radius', value),
             { min: 0, max: 1, step: 0.01 }
           )}
-          ${this._renderEdgeNodesRow(model)}
+          ${this._renderEdgeNodesRow(model)} ${this._renderNodeLabelRows(model)}
           ${this._renderStencilNameRow(model.stencilName ?? 'none')}
         `
       )}
