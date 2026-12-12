@@ -7,7 +7,6 @@ import {
   type LocalConnectorElementModel,
 } from '@blocksuite/affine-model';
 import { ThemeProvider } from '@blocksuite/affine-shared/services';
-import { BlockSuiteError } from '@blocksuite/global/exceptions';
 import type { IBound, IVec, IVec3 } from '@blocksuite/global/gfx';
 import {
   almostEqual,
@@ -274,13 +273,14 @@ function getNextPoint(
           result,
           [bound.maxX + 10, result[1]]
         );
+        // An end just outside the bound has no crossing: step out from
+        // that side instead of throwing (the error broke routing for the
+        // whole page on load).
         if (!intersects) {
-          throw new BlockSuiteError(
-            BlockSuiteError.ErrorCode.ValueNotExists,
-            'Failed to get line intersections for getNextPoint'
-          );
+          result[0] = Math.max(result[0], bound.maxX) + offsetX;
+        } else {
+          result[0] = intersects[0] + offsetX;
         }
-        result[0] = intersects[0] + offsetX;
       } else {
         const intersects = lineIntersects(
           bound.leftLine[0],
@@ -288,13 +288,14 @@ function getNextPoint(
           result,
           [bound.x - 10, result[1]]
         );
+        // An end just outside the bound has no crossing: step out from
+        // that side instead of throwing (the error broke routing for the
+        // whole page on load).
         if (!intersects) {
-          throw new BlockSuiteError(
-            BlockSuiteError.ErrorCode.ValueNotExists,
-            'Failed to get line intersections for getNextPoint'
-          );
+          result[0] = Math.min(result[0], bound.x) - offsetX;
+        } else {
+          result[0] = intersects[0] - offsetX;
         }
-        result[0] = intersects[0] - offsetX;
       }
     } else {
       if (yDirection > 0) {
@@ -304,13 +305,14 @@ function getNextPoint(
           result,
           [result[0], bound.maxY + 10]
         );
+        // An end just outside the bound has no crossing: step out from
+        // that side instead of throwing (the error broke routing for the
+        // whole page on load).
         if (!intersects) {
-          throw new BlockSuiteError(
-            BlockSuiteError.ErrorCode.ValueNotExists,
-            'Failed to get line intersections for getNextPoint'
-          );
+          result[1] = Math.max(result[1], bound.maxY) + offsetY;
+        } else {
+          result[1] = intersects[1] + offsetY;
         }
-        result[1] = intersects[1] + offsetY;
       } else {
         const intersects = lineIntersects(
           bound.upperLine[0],
@@ -318,13 +320,14 @@ function getNextPoint(
           result,
           [result[0], bound.y - 10]
         );
+        // An end just outside the bound has no crossing: step out from
+        // that side instead of throwing (the error broke routing for the
+        // whole page on load).
         if (!intersects) {
-          throw new BlockSuiteError(
-            BlockSuiteError.ErrorCode.ValueNotExists,
-            'Failed to get line intersections for getNextPoint'
-          );
+          result[1] = Math.min(result[1], bound.y) - offsetY;
+        } else {
+          result[1] = intersects[1] - offsetY;
         }
-        result[1] = intersects[1] - offsetY;
       }
     }
   }
