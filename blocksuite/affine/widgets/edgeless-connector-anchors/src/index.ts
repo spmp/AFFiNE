@@ -39,28 +39,26 @@ export class EdgelessConnectorAnchorsWidget extends WidgetComponent {
       z-index: 2;
     }
 
-    /* Node labels (E11): a handle beside each node opens its text box. */
+    /* Node labels (E11): a handle beside each node opens its text box.
+       Drawn like the connector nodes: faint until hovered. */
     .node-label-handle {
       position: absolute;
       width: 10px;
       height: 10px;
-      margin: -6px 0 0 -6px;
+      margin: -5px 0 0 -5px;
+      box-sizing: border-box;
       border-radius: 50%;
       border: 1px solid var(--affine-primary-color);
-      background: var(--affine-background-primary-color);
-      opacity: 0.8;
+      background: white;
+      opacity: 0.3;
       cursor: text;
       pointer-events: auto;
       touch-action: none;
     }
 
-    .node-label-handle.has-label {
-      background: var(--affine-primary-color);
-    }
-
     .node-label-handle:hover {
       opacity: 1;
-      transform: scale(1.3);
+      background: var(--affine-primary-color);
     }
 
     .node-label-editor {
@@ -513,9 +511,9 @@ export class EdgelessConnectorAnchorsWidget extends WidgetComponent {
     const { shape, nodes } = target;
     const viewport = this._gfx.viewport;
     // A handle sits across the node from its label, so it never covers the
-    // text: inside the shape for outside labels (clear of the selection
-    // box's own handles and arrows), and clear of the node's hover radius.
-    const side = shape.nodeLabelPlacement === 'inside' ? 1 : -1;
+    // text (outside the shape for the default inside labels), and clear of
+    // the node's own hover radius.
+    const side = shape.nodeLabelPlacement === 'outside' ? -1 : 1;
     const offset = 14 / viewport.zoom;
     const edit = this._labelEdit?.shapeId === shape.id ? this._labelEdit : null;
     const stop = (e: Event) => e.stopPropagation();
@@ -525,9 +523,8 @@ export class EdgelessConnectorAnchorsWidget extends WidgetComponent {
         node.point[0] + node.normal[0] * side * offset,
         node.point[1] + node.normal[1] * side * offset
       );
-      const hasLabel = Boolean(shape.nodeLabels?.[node.key]);
       return html`<div
-          class="node-label-handle ${hasLabel ? 'has-label' : ''}"
+          class="node-label-handle"
           data-key=${node.key}
           title="Node label"
           style=${styleMap({ left: `${x}px`, top: `${y}px` })}

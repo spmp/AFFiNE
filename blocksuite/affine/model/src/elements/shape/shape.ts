@@ -75,10 +75,10 @@ export type ShapeStencilData = {
   }>;
 };
 
-/** Where a node label sits: outside (default) or inside the shape. */
+/** Where a node label sits: inside (default) or outside the shape. */
 export type NodeLabelPlacement = 'inside' | 'outside';
 
-/** How a node label runs: horizontal (default) or along the edge normal. */
+/** How a node label runs: along the edge normal (default) or horizontal. */
 export type NodeLabelOrientation = 'horizontal' | 'perpendicular';
 
 export type ShapeProps = BaseElementProps & {
@@ -127,6 +127,9 @@ export type ShapeProps = BaseElementProps & {
   nodeLabelsEnabled?: boolean;
   nodeLabelPlacement?: NodeLabelPlacement;
   nodeLabelOrientation?: NodeLabelOrientation;
+  nodeLabelFontFamily?: string;
+  nodeLabelFontSize?: number;
+  nodeLabelGap?: number;
   maxWidth?: false | number;
 } & Partial<TextStyleProps>;
 
@@ -323,13 +326,25 @@ export class ShapeElementModel extends GfxPrimitiveElementModel<ShapeProps> {
   @field()
   accessor nodeLabelsEnabled: boolean | undefined = undefined;
 
-  /** Unset: outside. */
+  /** Unset: inside. */
   @field()
   accessor nodeLabelPlacement: NodeLabelPlacement | undefined = undefined;
 
-  /** Unset: horizontal. */
+  /** Unset: perpendicular. */
   @field()
   accessor nodeLabelOrientation: NodeLabelOrientation | undefined = undefined;
+
+  /** Unset: the shape's own font. */
+  @field()
+  accessor nodeLabelFontFamily: string | undefined = undefined;
+
+  /** Unset: a size below the shape's own text. */
+  @field()
+  accessor nodeLabelFontSize: number | undefined = undefined;
+
+  /** Model units between a node and its label; unset: a small gap. */
+  @field()
+  accessor nodeLabelGap: number | undefined = undefined;
 
   @field(TextVerticalAlign.Center as TextVerticalAlign)
   accessor textVerticalAlign!: TextVerticalAlign;

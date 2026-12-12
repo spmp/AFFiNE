@@ -1,6 +1,9 @@
 import type { EdgelessRootBlockComponent } from '@blocksuite/affine/blocks/root';
 import { getShapeNodes } from '@blocksuite/affine/gfx/connector';
-import { layoutNodeLabels } from '@blocksuite/affine/gfx/shape';
+import {
+  layoutNodeLabels,
+  nodeLabelTextStyle,
+} from '@blocksuite/affine/gfx/shape';
 import type { ShapeElementModel } from '@blocksuite/affine/model';
 import { beforeEach, describe, expect, test } from 'vitest';
 
@@ -9,9 +12,10 @@ import { getDocRootBlock } from '../utils/edgeless.js';
 import { setupEditor } from '../utils/setup.js';
 
 // E11 (diagram batch 2026-12): text labels on a shape's connector nodes.
-// Turned on per shape in Properties ("Node labels"), placed Outside (default)
-// or Inside the shape, written Horizontal (default) or Perpendicular to the
-// edge at the node.
+// Turned on per shape in Properties ("Node labels"), placed Inside (default)
+// or Outside the shape, written Perpendicular to the edge at the node
+// (default) or Horizontal, in their own font, size and distance from the
+// node (UAT 2026-12-12).
 describe('shape node labels', () => {
   let service: EdgelessRootBlockComponent['service'];
 
@@ -66,6 +70,8 @@ describe('shape node labels', () => {
     const shape = await addShape('rect', {
       edgeNodes: 1,
       nodeLabelsEnabled: true,
+      nodeLabelPlacement: 'outside',
+      nodeLabelOrientation: 'horizontal',
       nodeLabels: { '1.000,0.500': 'out', '0.500,0.000': 'top' },
     });
     const [right, top] = ['out', 'top'].map(t =>
@@ -87,6 +93,7 @@ describe('shape node labels', () => {
       edgeNodes: 1,
       nodeLabelsEnabled: true,
       nodeLabelPlacement: 'inside',
+      nodeLabelOrientation: 'horizontal',
       nodeLabels: { '1.000,0.500': 'in' },
     });
     const [label] = layout(shape);
@@ -98,6 +105,7 @@ describe('shape node labels', () => {
     const shape = await addShape('rect', {
       edgeNodes: 1,
       nodeLabelsEnabled: true,
+      nodeLabelPlacement: 'outside',
       nodeLabelOrientation: 'perpendicular',
       nodeLabels: { '0.500,0.000': 'up', '0.000,0.500': 'left' },
     });
@@ -108,6 +116,50 @@ describe('shape node labels', () => {
     const left = layout(shape).find(l => l.lines[0] === 'left')!;
     expect(left.angle).toBeCloseTo(0);
     expect(left.align).toBe('right');
+  });
+
+  test('by default a label is Inside and Perpendicular', async () => {
+    const shape = await addShape('rect', {
+      edgeNodes: 1,
+      nodeLabelsEnabled: true,
+      nodeLabels: { '1.000,0.500': 'in', '0.500,0.000': 'down' },
+    });
+    // right edge: reads leftwards into the shape, turned the right way up
+    const right = layout(shape).find(l => l.lines[0] === 'in')!;
+    expect(right.x).toBeLessThan(100);
+    expect(right.angle).toBeCloseTo(0);
+    expect(right.align).toBe('right');
+    // top edge: runs down into the shape
+    const top = layout(shape).find(l => l.lines[0] === 'down')!;
+    expect(top.y).toBeGreaterThan(0);
+    expect(top.angle).toBeCloseTo(Math.PI / 2);
+  });
+
+  test('Label distance sets the gap between node and label', async () => {
+    const shape = await addShape('rect', {
+      edgeNodes: 1,
+      nodeLabelsEnabled: true,
+      nodeLabelPlacement: 'outside',
+      nodeLabelGap: 20,
+      nodeLabels: { '1.000,0.500': 'out' },
+    });
+    expect(layout(shape)[0].x).toBeCloseTo(120);
+  });
+
+  test('labels have their own font and size, defaulting from the shape', async () => {
+    const shape = await addShape('rect', { fontSize: 20 });
+    expect(nodeLabelTextStyle(shape)).toMatchObject({
+      fontFamily: shape.fontFamily,
+      fontSize: 12,
+    });
+    service.crud.updateElement(shape.id, {
+      nodeLabelFontFamily: 'blocksuite:surface:Kalam',
+      nodeLabelFontSize: 18,
+    });
+    expect(nodeLabelTextStyle(shape)).toMatchObject({
+      fontFamily: 'blocksuite:surface:Kalam',
+      fontSize: 18,
+    });
   });
 
   test('Shift+Enter lines are kept as separate lines', async () => {
@@ -150,15 +202,33 @@ describe('shape node labels', () => {
     expect(shape.nodeLabelsEnabled).toBe(true);
     await (panel as unknown as { updateComplete: Promise<boolean> })
       .updateComplete;
-    const position = row(panel, 'Label position')!.querySelector('select')!;
-    position.value = 'inside';
-    position.dispatchEvent(new Event('change'));
-    const direction = row(panel, 'Label direction')!.querySelector('select')!;
-    direction.value = 'perpendicular';
-    direction.dispatchEvent(new Event('change'));
+    const select = (label: string) =>
+      row(panel, label)!.querySelector('select')!;
+    const input = (label: string) => row(panel, label)!.querySelector('input')!;
+    // the defaults are shown
+    expect(select('Label position').value).toBe('inside');
+    expect(select('Label direction').value).toBe('perpendicular');
+    expect(input('Label size').value).toBe(
+      String(nodeLabelTextStyle(shape).fontSize)
+    );
+    expect(input('Label distance').value).toBe('6');
+    expect(select('Label font').value).toBe(shape.fontFamily);
+
+    const choose = (el: HTMLSelectElement | HTMLInputElement, v: string) => {
+      el.value = v;
+      el.dispatchEvent(new Event('change'));
+    };
+    choose(select('Label position'), 'outside');
+    choose(select('Label direction'), 'horizontal');
+    choose(input('Label size'), '16');
+    choose(input('Label distance'), '10');
+    choose(select('Label font'), 'blocksuite:surface:Kalam');
     await wait();
-    expect(shape.nodeLabelPlacement).toBe('inside');
-    expect(shape.nodeLabelOrientation).toBe('perpendicular');
+    expect(shape.nodeLabelPlacement).toBe('outside');
+    expect(shape.nodeLabelOrientation).toBe('horizontal');
+    expect(shape.nodeLabelFontSize).toBe(16);
+    expect(shape.nodeLabelGap).toBe(10);
+    expect(shape.nodeLabelFontFamily).toBe('blocksuite:surface:Kalam');
     panel.remove();
   });
 

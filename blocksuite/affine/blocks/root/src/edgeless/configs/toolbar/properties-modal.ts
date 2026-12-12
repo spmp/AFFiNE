@@ -4,7 +4,12 @@ import {
   defaultEdgeNodes,
   getConnectionLocationsForElement,
 } from '@blocksuite/affine-gfx-connector';
-import { nodeLabelKey, parseNodeLabelKey } from '@blocksuite/affine-gfx-shape';
+import {
+  NODE_LABEL_GAP,
+  nodeLabelKey,
+  nodeLabelTextStyle,
+  parseNodeLabelKey,
+} from '@blocksuite/affine-gfx-shape';
 import {
   type Color,
   ConnectorElementModel,
@@ -544,6 +549,7 @@ export class PropertiesModal extends SignalWatcher(WithDisposable(LitElement)) {
       crud.updateElement(model.id, props);
       this.requestUpdate();
     };
+    const textStyle = nodeLabelTextStyle(model);
     return html`
       ${this._renderCheckboxRow(
         'Node labels',
@@ -555,23 +561,41 @@ export class PropertiesModal extends SignalWatcher(WithDisposable(LitElement)) {
           ? html`
               ${this._renderSelectRow(
                 'Label position',
-                model.nodeLabelPlacement ?? 'outside',
+                model.nodeLabelPlacement ?? 'inside',
                 [
-                  { value: 'outside', label: 'Outside' },
                   { value: 'inside', label: 'Inside' },
+                  { value: 'outside', label: 'Outside' },
                 ],
                 value =>
                   set({ nodeLabelPlacement: value as NodeLabelPlacement })
               )}
               ${this._renderSelectRow(
                 'Label direction',
-                model.nodeLabelOrientation ?? 'horizontal',
+                model.nodeLabelOrientation ?? 'perpendicular',
                 [
-                  { value: 'horizontal', label: 'Horizontal' },
                   { value: 'perpendicular', label: 'Perpendicular' },
+                  { value: 'horizontal', label: 'Horizontal' },
                 ],
                 value =>
                   set({ nodeLabelOrientation: value as NodeLabelOrientation })
+              )}
+              ${this._renderSelectRow(
+                'Label font',
+                textStyle.fontFamily,
+                FontFamilyList.map(([value, label]) => ({ value, label })),
+                value => set({ nodeLabelFontFamily: value })
+              )}
+              ${this._renderNumberRow(
+                'Label size',
+                textStyle.fontSize,
+                value => set({ nodeLabelFontSize: Math.max(1, value) }),
+                { min: 1, max: 200, step: 1 }
+              )}
+              ${this._renderNumberRow(
+                'Label distance',
+                model.nodeLabelGap ?? NODE_LABEL_GAP,
+                value => set({ nodeLabelGap: Math.max(0, value) }),
+                { min: 0, step: 1 }
               )}
             `
           : nothing
@@ -1113,6 +1137,9 @@ export class PropertiesModal extends SignalWatcher(WithDisposable(LitElement)) {
       'nodeLabelsEnabled',
       'nodeLabelPlacement',
       'nodeLabelOrientation',
+      'nodeLabelFontFamily',
+      'nodeLabelFontSize',
+      'nodeLabelGap',
     ]);
 
     return html`

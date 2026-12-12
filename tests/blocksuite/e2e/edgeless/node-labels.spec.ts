@@ -64,6 +64,25 @@ test.describe('node labels', () => {
     expect(props!.connectors).toBe(0);
   });
 
+  test('label handles are faint like connector nodes, labelled or not', async ({
+    page,
+  }) => {
+    await edgelessCommonSetup(page);
+    await addLabelledRect(page);
+    await handle(page, '1.000,0.500').click();
+    await page.keyboard.type('x');
+    await page.keyboard.press('Enter');
+    await page.mouse.move(5, 5);
+    for (const key of ['1.000,0.500', '0.500,0.000']) {
+      const style = await handle(page, key).evaluate(el => {
+        const cs = getComputedStyle(el);
+        return { opacity: cs.opacity, background: cs.backgroundColor };
+      });
+      expect(Number(style.opacity)).toBeCloseTo(0.3);
+      expect(style.background).toBe('rgb(255, 255, 255)');
+    }
+  });
+
   test('Escape cancels; clearing a label removes it', async ({ page }) => {
     await edgelessCommonSetup(page);
     const id = await addLabelledRect(page);

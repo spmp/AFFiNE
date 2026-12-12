@@ -49,12 +49,25 @@ export const parseNodeLabelKey = (key: string): IVec => {
   return [x, y];
 };
 
-/** Model units between a node and its label. */
+/** Default model units between a node and its label. */
 export const NODE_LABEL_GAP = 6;
 
-/** Labels are smaller than the shape's own text. */
-export const nodeLabelFontSize = (shapeFontSize: number) =>
-  Math.max(10, Math.round(shapeFontSize * 0.6));
+/**
+ * The font a shape's node labels are written in: their own family and size
+ * when set, else the shape's family at a size below its own text.
+ */
+export function nodeLabelTextStyle(
+  model: ShapeElementModel | LocalShapeElementModel
+) {
+  const shape = model as ShapeElementModel;
+  return {
+    fontFamily: shape.nodeLabelFontFamily ?? model.fontFamily,
+    fontSize:
+      shape.nodeLabelFontSize ?? Math.max(10, Math.round(model.fontSize * 0.6)),
+    fontWeight: model.fontWeight,
+    fontStyle: model.fontStyle,
+  };
+}
 
 export type NodeLabelLayout = {
   key: string;
@@ -83,16 +96,17 @@ export function layoutNodeLabels(
   const shape = model as ShapeElementModel;
   if (!shape.nodeLabelsEnabled || !shape.nodeLabels) return [];
   const labels = shape.nodeLabels;
-  const sign = shape.nodeLabelPlacement === 'inside' ? -1 : 1;
-  const perpendicular = shape.nodeLabelOrientation === 'perpendicular';
+  const sign = shape.nodeLabelPlacement === 'outside' ? 1 : -1;
+  const perpendicular = shape.nodeLabelOrientation !== 'horizontal';
+  const gap = shape.nodeLabelGap ?? NODE_LABEL_GAP;
 
   const result: NodeLabelLayout[] = [];
   for (const node of nodes) {
     const text = labels[node.key];
     if (!text) continue;
     const dir: IVec = [node.normal[0] * sign, node.normal[1] * sign];
-    const x = node.point[0] + dir[0] * NODE_LABEL_GAP;
-    const y = node.point[1] + dir[1] * NODE_LABEL_GAP;
+    const x = node.point[0] + dir[0] * gap;
+    const y = node.point[1] + dir[1] * gap;
     const lines = text.split('\n');
 
     if (perpendicular) {
@@ -134,8 +148,8 @@ export function renderNodeLabels(
   const labels = layoutNodeLabels(model, nodes);
   if (labels.length === 0) return;
 
-  const { fontFamily, fontWeight, fontStyle } = model;
-  const fontSize = nodeLabelFontSize(model.fontSize);
+  const { fontFamily, fontWeight, fontStyle, fontSize } =
+    nodeLabelTextStyle(model);
   const { lineHeight } = measureTextInDOM(fontFamily, fontSize, fontWeight);
 
   ctx.save();
