@@ -533,21 +533,22 @@ export class ConnectionOverlay extends Overlay {
    * whose bound (expanded by 10) contains the point, the end attaches:
    * 1. to an anchor, when the point is within 8 screen px of it;
    * 2. to the nearest outline point, when within 8 px of the outline;
-   * 3. to the element as a whole, when the point is inside its body
-   *    (only when `options.attachInside` is not false).
+   * 3. to the element as a whole, when the point is inside its body.
    * 4. Otherwise the end stays floating at the given point.
+   * With `options.nodesOnly`, only rule 1 applies: a dragged or drawn end
+   * attaches only when dropped on a node, of any element (frames
+   * included), and floats anywhere else (E4/E7 UAT). Hover detection keeps
+   * all rules.
    * @param point the point to render the connector
    * @param excludedIds the ids of the elements that should be excluded
-   * @param options.attachInside false skips rule 3; the Line tool passes it
-   * so its ends attach only on a node or an outline (E7).
    * @returns the connection result
    */
   renderConnector(
     point: IVec,
     excludedIds: string[] = [],
-    options: { attachInside?: boolean } = {}
+    options: { nodesOnly?: boolean } = {}
   ) {
-    const { attachInside = true } = options;
+    const { nodesOnly = false } = options;
     const connectables = this._findConnectablesInViews();
     const context = this.gfx;
     const target = [];
@@ -603,6 +604,8 @@ export class ConnectionOverlay extends Overlay {
         break;
       }
 
+      if (nodesOnly) continue;
+
       // if not, check if closes to bound
       const nearestPoint = connectable.getNearestPoint(point);
 
@@ -624,7 +627,6 @@ export class ConnectionOverlay extends Overlay {
 
       // if not, check if in inside of the element
       if (
-        attachInside &&
         connectable.includesPoint(
           point[0],
           point[1],

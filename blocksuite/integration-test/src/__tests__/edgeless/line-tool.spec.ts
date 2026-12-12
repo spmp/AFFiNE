@@ -14,6 +14,7 @@ import type { IVec } from '@blocksuite/global/gfx';
 import {
   type GfxController,
   GfxControllerIdentifier,
+  type GfxModel,
 } from '@blocksuite/std/gfx';
 import { beforeEach, describe, expect, test } from 'vitest';
 
@@ -46,9 +47,9 @@ describe('Line', () => {
     await wait();
     const tool = gfx.tool.currentTool$.peek() as ConnectorTool;
     tool.pointerDown({ x: 200, y: 200 } as never);
-    tool.dragStart({ x: 200, y: 200 } as never);
+    tool.dragStart();
     tool.dragMove({ x: 400, y: 260 } as never);
-    tool.dragEnd({ x: 400, y: 260 } as never);
+    tool.dragEnd();
     await wait();
 
     const [id] = gfx.selection.selectedIds;
@@ -110,9 +111,9 @@ describe('Line ends attach only to a node or outline (E7 UAT 2026-12-11)', () =>
   ) {
     const tool = await activate(option);
     tool.pointerDown(view(from));
-    tool.dragStart(view(from));
+    tool.dragStart();
     tool.dragMove(view(to));
-    tool.dragEnd(view(to));
+    tool.dragEnd();
     await wait();
     const connector = gfx.getElementById(
       gfx.selection.selectedIds[0]
@@ -155,9 +156,11 @@ describe('Line ends attach only to a node or outline (E7 UAT 2026-12-11)', () =>
     await wait();
     // Preconditions: A's bottom-middle and B's top-middle nodes.
     const [ax, ay, aw, ah] = JSON.parse(
-      gfx.getElementById(a)!.xywh
+      (gfx.getElementById(a) as GfxModel).xywh
     ) as number[];
-    const [bx, by, bw] = JSON.parse(gfx.getElementById(b)!.xywh) as number[];
+    const [bx, by, bw] = JSON.parse(
+      (gfx.getElementById(b) as GfxModel).xywh
+    ) as number[];
     expect([ax + 0.5 * aw, ay + ah]).toEqual([650, 100]);
     expect([bx + 0.5 * bw, by]).toEqual([650, 450]);
 
@@ -190,11 +193,23 @@ describe('Line ends attach only to a node or outline (E7 UAT 2026-12-11)', () =>
     expect(gfx.tool.currentToolName$.peek()).toBe('default');
   });
 
-  test('the ordinary connector tool dragged into a frame still attaches to it', async () => {
+  // Jasper 2026-12-11: an end attaches to a frame only when dropped on one
+  // of its nodes, like any element (no special case).
+  test('the connector tool dragged into a frame off its nodes floats', async () => {
     const connector = await drawConnector(
       { mode: ConnectorMode.Straight },
       [650, 250],
       [300, 250]
+    );
+    expect(connector.target.id).toBeUndefined();
+  });
+
+  test("the connector tool dropped on a frame's node attaches to the frame", async () => {
+    // the frame's right node: [100 + 400, 100 + 300 / 2]
+    const connector = await drawConnector(
+      { mode: ConnectorMode.Straight },
+      [650, 250],
+      [500, 250]
     );
     expect(connector.target.id).toBe(frameId);
   });

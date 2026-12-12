@@ -1,0 +1,248 @@
+import { expect, type Page } from '@playwright/test';
+
+import { edgelessCommonSetup } from '../utils/actions/edgeless.js';
+import { test } from '../utils/playwright.js';
+
+// Connector and Line dynamics with real mouse drags (diagram batch
+// 2026-12, E4/E7). A connector end attaches to an element only when it is
+// dropped on one of that element's nodes (frames included, no special
+// case); anywhere else it floats.
+
+type XY = { x: number; y: number };
+
+async function addRect(page: Page, xywh: number[]) {
+  return page.evaluate(xywh => {
+    const root = document.querySelector('affine-edgeless-root') as any;
+    return root.service.crud.addElement('shape', {
+      shapeType: 'rect',
+      xywh: JSON.stringify(xywh),
+    }) as string;
+  }, xywh);
+}
+
+async function addFrame(page: Page, xywh: number[]) {
+  return page.evaluate(xywh => {
+    const root = document.querySelector('affine-edgeless-root') as any;
+    return root.service.crud.addBlock(
+      'affine:frame',
+      { xywh: JSON.stringify(xywh) },
+      root.service.surface.id
+    ) as string;
+  }, xywh);
+}
+
+/** View (client) coordinates of a model point. */
+async function view(page: Page, x: number, y: number): Promise<XY> {
+  return page.evaluate(
+    ([x, y]) => {
+      const root = document.querySelector('affine-edgeless-root') as any;
+      const [vx, vy] = root.service.viewport.toViewCoord(x, y);
+      const rect = root.getBoundingClientRect();
+      return { x: vx + rect.left, y: vy + rect.top };
+    },
+    [x, y]
+  );
+}
+
+/** View coordinates of a relative position on an element (a node). */
+async function nodeOf(page: Page, id: string, pos: [number, number]) {
+  const [x, y, w, h] = await page.evaluate(id => {
+    const root = document.querySelector('affine-edgeless-root') as any;
+    const el = root.service.crud.getElementById(id);
+    return JSON.parse(el.xywh) as number[];
+  }, id);
+  return view(page, x + pos[0] * w, y + pos[1] * h);
+}
+
+async function drag(page: Page, from: XY, to: XY) {
+  await page.mouse.move(from.x - 20, from.y - 20);
+  await page.mouse.move(from.x, from.y, { steps: 4 });
+  await page.waitForTimeout(150);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 15 });
+  await page.mouse.up();
+  await page.waitForTimeout(250);
+}
+
+async function connectors(page: Page) {
+  return page.evaluate(() => {
+    const root = document.querySelector('affine-edgeless-root') as any;
+    return root.service.crud.getElementsByType('connector').map((c: any) => ({
+      id: c.id as string,
+      source: c.source as { id?: string; position?: number[] },
+      target: c.target as { id?: string; position?: number[] },
+    }));
+  });
+}
+
+async function select(page: Page, id: string) {
+  await page.evaluate(id => {
+    const root = document.querySelector('affine-edgeless-root') as any;
+    root.gfx.selection.set({ elements: [id] });
+  }, id);
+  await page.waitForTimeout(200);
+}
+
+/** View coordinates of the selected connector's end handle. */
+async function endHandle(page: Page, side: 'start' | 'end') {
+  return page.evaluate(side => {
+    const deep = (root: any, sel: string): Element | null => {
+      const found = root.querySelector?.(sel);
+      if (found) return found;
+      for (const el of root.querySelectorAll?.('*') ?? []) {
+        if (el.shadowRoot) {
+          const f = deep(el.shadowRoot, sel);
+          if (f) return f;
+        }
+      }
+      return null;
+    };
+    const handle = deep(document, 'edgeless-connector-handle') as any;
+    const cap = (handle.shadowRoot ?? handle).querySelector(`.line-${side}`);
+    const r = cap.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }, side);
+}
+
+async function toolName(page: Page) {
+  return page.evaluate(() => {
+    const root = document.querySelector('affine-edgeless-root') as any;
+    return root.gfx.tool.currentToolName$.peek() as string;
+  });
+}
+
+async function useLineTool(page: Page) {
+  await page.evaluate(() => {
+    const root = document.querySelector('affine-edgeless-root') as any;
+    // Straight (0), no end styles: what Line in the shape browser activates.
+    root.gfx.tool.setTool({ toolName: 'connector' }, { mode: 0, line: true });
+  });
+  await page.waitForTimeout(100);
+}
+
+test.describe('connector drags', () => {
+  test('a line drawn in a frame, its end dragged inside the frame off any node, floats', async ({
+    page,
+  }) => {
+    await edgelessCommonSetup(page);
+    const frame = await addFrame(page, [0, 0, 600, 400]);
+    await useLineTool(page);
+    await drag(page, await view(page, 150, 150), await view(page, 300, 200));
+    const [line] = await connectors(page);
+    expect(line.source.id).toBeUndefined();
+    expect(line.target.id).toBeUndefined();
+
+    await select(page, line.id);
+    await drag(page, await endHandle(page, 'end'), await view(page, 450, 300));
+    const [after] = await connectors(page);
+    expect(after.target.id).toBeUndefined();
+    expect(after.source.id).toBeUndefined();
+    expect(frame).toBeTruthy();
+  });
+
+  test("a line end dragged onto a frame's node attaches to the frame", async ({
+    page,
+  }) => {
+    await edgelessCommonSetup(page);
+    const frame = await addFrame(page, [0, 0, 600, 400]);
+    await useLineTool(page);
+    await drag(page, await view(page, 150, 150), await view(page, 300, 200));
+    const [line] = await connectors(page);
+
+    await select(page, line.id);
+    await drag(
+      page,
+      await endHandle(page, 'end'),
+      await nodeOf(page, frame, [1, 0.5])
+    );
+    const [after] = await connectors(page);
+    expect(after.target.id).toBe(frame);
+  });
+
+  test("dragging from a shape's node to another's connects them", async ({
+    page,
+  }) => {
+    await edgelessCommonSetup(page);
+    const a = await addRect(page, [100, 100, 100, 100]);
+    const b = await addRect(page, [400, 100, 100, 100]);
+    await drag(
+      page,
+      await nodeOf(page, a, [1, 0.5]),
+      await nodeOf(page, b, [0, 0.5])
+    );
+    const list = await connectors(page);
+    expect(list).toHaveLength(1);
+    expect(list[0].source.id).toBe(a);
+    expect(list[0].target.id).toBe(b);
+    // The drag finished the connector: moving on doesn't drag it along.
+    expect(await toolName(page)).toBe('default');
+    await page.mouse.move(300, 600, { steps: 5 });
+    const [after] = await connectors(page);
+    expect(after.target.id).toBe(b);
+  });
+
+  test("click a shape's node, then another node: connects them", async ({
+    page,
+  }) => {
+    await edgelessCommonSetup(page);
+    const a = await addRect(page, [100, 100, 100, 100]);
+    const b = await addRect(page, [400, 100, 100, 100]);
+    const from = await nodeOf(page, a, [1, 0.5]);
+    const to = await nodeOf(page, b, [0, 0.5]);
+    await page.mouse.move(from.x - 20, from.y - 20);
+    await page.mouse.move(from.x, from.y, { steps: 4 });
+    await page.waitForTimeout(150);
+    await page.mouse.click(from.x, from.y);
+    await page.mouse.move(to.x, to.y, { steps: 15 });
+    await page.mouse.click(to.x, to.y);
+    await page.waitForTimeout(250);
+    const list = await connectors(page);
+    expect(list).toHaveLength(1);
+    expect(list[0].source.id).toBe(a);
+    expect(list[0].target.id).toBe(b);
+  });
+
+  test("a selected connector's end dragged into empty space floats", async ({
+    page,
+  }) => {
+    await edgelessCommonSetup(page);
+    const a = await addRect(page, [100, 100, 100, 100]);
+    const b = await addRect(page, [400, 100, 100, 100]);
+    await drag(
+      page,
+      await nodeOf(page, a, [1, 0.5]),
+      await nodeOf(page, b, [0, 0.5])
+    );
+    const [c] = await connectors(page);
+
+    await select(page, c.id);
+    await drag(page, await endHandle(page, 'end'), await view(page, 450, 450));
+    const [after] = await connectors(page);
+    expect(after.source.id).toBe(a);
+    expect(after.target.id).toBeUndefined();
+  });
+
+  test('moving a shape keeps its connector attached', async ({ page }) => {
+    await edgelessCommonSetup(page);
+    const a = await addRect(page, [100, 100, 100, 100]);
+    const b = await addRect(page, [400, 100, 100, 100]);
+    await drag(
+      page,
+      await nodeOf(page, a, [1, 0.5]),
+      await nodeOf(page, b, [0, 0.5])
+    );
+    await page.evaluate(() => {
+      const root = document.querySelector('affine-edgeless-root') as any;
+      root.gfx.selection.set({ elements: [] });
+    });
+
+    await drag(
+      page,
+      await nodeOf(page, b, [0.5, 0.5]),
+      await view(page, 450, 350)
+    );
+    const [after] = await connectors(page);
+    expect(after.source.id).toBe(a);
+    expect(after.target.id).toBe(b);
+  });
+});

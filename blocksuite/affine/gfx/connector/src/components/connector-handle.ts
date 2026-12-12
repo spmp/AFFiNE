@@ -539,7 +539,9 @@ export class EdgelessConnectorHandle extends WithDisposable(LitElement) {
         snapToGrid,
         gridSize,
         excludedIds,
-        (p, ids) => this.connectionOverlay.renderConnector(p, ids)
+        // a dragged end attaches only when dropped on a node (E4 UAT)
+        (p, ids) =>
+          this.connectionOverlay.renderConnector(p, ids, { nodesOnly: true })
       );
       this.requestUpdate();
     });

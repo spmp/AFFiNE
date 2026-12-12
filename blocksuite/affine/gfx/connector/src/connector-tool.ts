@@ -90,11 +90,8 @@ export class ConnectorTool extends BaseTool<ConnectorToolOptions> {
     return this.std.get(OverlayIdentifier('connection')) as ConnectionOverlay;
   }
 
-  // Line ends attach only on a node or an outline, never to a body they
-  // start or end inside (E7 UAT).
-  private get _attachOptions() {
-    return { attachInside: !this.activatedOption.line };
-  }
+  // Drawn ends attach only when dropped on a node (E4/E7 UAT).
+  private readonly _attachOptions = { nodesOnly: true };
 
   private _createConnector() {
     if (!(this._source && this._startPoint) || !this.gfx.surface) {
@@ -262,7 +259,11 @@ export class ConnectorTool extends BaseTool<ConnectorToolOptions> {
     if (!sourceId) return;
 
     const point = this.gfx.viewport.toModelCoord(e.x, e.y);
-    const target = this._overlay!.renderConnector(point, [sourceId]);
+    const target = this._overlay!.renderConnector(
+      point,
+      [sourceId],
+      this._attachOptions
+    );
 
     this._allowCancel = !target.id;
     this._connector.source.position = calculateNearestLocation(
@@ -392,6 +393,19 @@ export class ConnectorTool extends BaseTool<ConnectorToolOptions> {
     }
 
     this.findTargetByPoint(point);
+  }
+
+  /**
+   * Finishes a connector started from a node by a drag (hover widget): it
+   * ends where it is and the tool returns to default. Without this it kept
+   * following the pointer after release and detached from its target.
+   */
+  finishQuickConnect() {
+    const connector = this._connector;
+    if (this._mode !== ConnectorToolMode.Quick || !connector) return;
+    this._allowCancel = false;
+    this.gfx.tool.setTool(DefaultTool);
+    this.gfx.selection.set({ elements: [connector.id] });
   }
 
   getNextMode() {

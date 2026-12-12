@@ -45,6 +45,22 @@ export class EdgelessConnectorAnchorsWidget extends WidgetComponent {
 
   private _touchLongPressStart: IVec | null = null;
 
+  /** Where a connector started from a node began (view coordinates). */
+  private _quickStart: IVec | null = null;
+
+  /**
+   * A connector dragged out of a node is finished on release; a plain click
+   * (no move) keeps the click-then-click mode.
+   */
+  private _endQuickStart(state: { x: number; y: number }) {
+    const start = this._quickStart;
+    if (!start) return;
+    this._quickStart = null;
+    if (Vec.dist([state.x, state.y], start) > 4) {
+      this._gfx.tool.get(ConnectorTool).finishQuickConnect();
+    }
+  }
+
   private _updateHoverState(viewPoint: IVec, isTouch: boolean) {
     const gfx = this._gfx;
     const [x, y] = gfx.viewport.toModelCoord(viewPoint[0], viewPoint[1]);
@@ -168,9 +184,10 @@ export class EdgelessConnectorAnchorsWidget extends WidgetComponent {
     );
 
     _disposables.add(
-      edgeless.host.event.add('dragEnd', () => {
+      edgeless.host.event.add('dragEnd', ctx => {
         this._dragging = false;
         this._clearOverlay();
+        this._endQuickStart(ctx.get('pointerState'));
       })
     );
 
@@ -305,14 +322,16 @@ export class EdgelessConnectorAnchorsWidget extends WidgetComponent {
           }
           tool.quickConnect([state.x, state.y], this._hoveredElement);
         }
+        this._quickStart = [state.x, state.y];
         this._dragging = true;
       })
     );
 
     _disposables.add(
-      edgeless.host.event.add('pointerUp', () => {
+      edgeless.host.event.add('pointerUp', ctx => {
         this._cancelTouchLongPress();
         this._dragging = false;
+        this._endQuickStart(ctx.get('pointerState'));
       })
     );
   }
