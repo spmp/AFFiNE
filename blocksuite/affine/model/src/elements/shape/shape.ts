@@ -115,6 +115,8 @@ export type ShapeProps = BaseElementProps & {
   textResizing?: TextResizing;
   /** Unset or true: the text wraps to the shape's width. */
   textWrap?: boolean;
+  /** Nodes between the corners on each edge; unset keeps the shape's own. */
+  edgeNodes?: number;
   maxWidth?: false | number;
 } & Partial<TextStyleProps>;
 
@@ -293,6 +295,13 @@ export class ShapeElementModel extends GfxPrimitiveElementModel<ShapeProps> {
   /** Unset or true: the text wraps to the shape's width. */
   @field()
   accessor textWrap: boolean | undefined = undefined;
+
+  /**
+   * Connector nodes between the corners on each edge (an ellipse's corners
+   * are its four extremes). Unset keeps the shape type's own nodes.
+   */
+  @field()
+  accessor edgeNodes: number | undefined = undefined;
 
   @field(TextVerticalAlign.Center as TextVerticalAlign)
   accessor textVerticalAlign!: TextVerticalAlign;

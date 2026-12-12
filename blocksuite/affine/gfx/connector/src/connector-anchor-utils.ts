@@ -94,68 +94,190 @@ export const ConnectorEndpointLocationsOnRectangle: IVec[] = [
   [0, 0],
 ];
 
-export const ConnectorEndpointLocationsOnDiamond: IVec[] = buildEdgeLocations([
-  [0.5, 0],
-  [1, 0.5],
-  [0.5, 1],
-  [0, 0.5],
-]);
+const SQUARE: IVec[] = [
+  [0, 0],
+  [1, 0],
+  [1, 1],
+  [0, 1],
+];
+
+/**
+ * Each regular shape's corners and its default number of nodes between
+ * them on every edge. A shape's `edgeNodes` overrides the default (E9).
+ */
+const EDGE_NODE_SHAPES: Partial<
+  Record<ShapeType, { corners: IVec[]; between: number }>
+> = {
+  [ShapeType.Rect]: { corners: SQUARE, between: 3 },
+  [ShapeType.Triangle]: {
+    corners: [
+      [0.5, 0],
+      [1, 1],
+      [0, 1],
+    ],
+    between: 1,
+  },
+  [ShapeType.Diamond]: {
+    corners: [
+      [0.5, 0],
+      [1, 0.5],
+      [0.5, 1],
+      [0, 0.5],
+    ],
+    between: 3,
+  },
+  [ShapeType.TriangleRight]: {
+    corners: [
+      [0, 0],
+      [1, 0.5],
+      [0, 1],
+    ],
+    between: 3,
+  },
+  [ShapeType.Hexagon]: {
+    corners: [
+      [0.25, 0],
+      [0.75, 0],
+      [1, 0.5],
+      [0.75, 1],
+      [0.25, 1],
+      [0, 0.5],
+    ],
+    between: 1,
+  },
+  [ShapeType.Parallelogram]: {
+    corners: [
+      [0.2, 0],
+      [1, 0],
+      [0.8, 1],
+      [0, 1],
+    ],
+    between: 3,
+  },
+  [ShapeType.Trapezoid]: {
+    corners: [
+      [0.2, 0],
+      [0.8, 0],
+      [1, 1],
+      [0, 1],
+    ],
+    between: 3,
+  },
+  [ShapeType.Step]: {
+    corners: [
+      [0, 0],
+      [0.8, 0],
+      [1, 0.5],
+      [0.8, 1],
+      [1, 1],
+      [0, 1],
+      [0.2, 0.5],
+    ],
+    between: 3,
+  },
+  [ShapeType.Cylinder]: { corners: SQUARE, between: 3 },
+  [ShapeType.Document]: { corners: SQUARE, between: 3 },
+  [ShapeType.Note]: {
+    corners: [
+      [0, 0],
+      [0.8, 0],
+      [1, 0.2],
+      [1, 1],
+      [0, 1],
+    ],
+    between: 3,
+  },
+  [ShapeType.Cube]: {
+    corners: [
+      [0.2, 0],
+      [1, 0],
+      [1, 0.8],
+      [0.8, 1],
+      [0, 1],
+      [0, 0.2],
+    ],
+    between: 1,
+  },
+  [ShapeType.Callout]: {
+    corners: [
+      [0, 0],
+      [1, 0],
+      [1, 0.75],
+      [0.6, 0.75],
+      [0.5, 1],
+      [0.4, 0.75],
+      [0, 0.75],
+    ],
+    between: 3,
+  },
+  [ShapeType.Actor]: { corners: SQUARE, between: 3 },
+  [ShapeType.DataStorage]: { corners: SQUARE, between: 3 },
+  [ShapeType.Tape]: { corners: SQUARE, between: 3 },
+  [ShapeType.InternalStorage]: { corners: SQUARE, between: 3 },
+  [ShapeType.LogicAnd]: { corners: SQUARE, between: 3 },
+  [ShapeType.LogicOr]: { corners: SQUARE, between: 3 },
+};
+
+const edgeShape = (type: ShapeType) => EDGE_NODE_SHAPES[type]!;
+const defaultEdgeLocations = (type: ShapeType) =>
+  buildEdgeLocations(edgeShape(type).corners, edgeShape(type).between);
+
+/**
+ * The default number of nodes between corners on each edge of a shape
+ * type, or null when the type has no settable edge nodes (cloud, point,
+ * stencils...).
+ */
+export function defaultEdgeNodes(shapeType: string): number | null {
+  if (shapeType === ShapeType.Ellipse) return 3;
+  return regularEdgeShape(shapeType)?.between ?? null;
+}
+
+/** Shapes whose nodes come from a drawio stencil keep the stencil's. */
+function regularEdgeShape(shapeType: string) {
+  const type = shapeType as ShapeType;
+  const stencil =
+    DRAWIO_STENCIL_SHAPE_MAP[type] &&
+    type !== ShapeType.DataStorage &&
+    type !== ShapeType.Tape;
+  return stencil ? undefined : EDGE_NODE_SHAPES[type];
+}
+
+/** A shape's nodes with `between` nodes on each edge, or null. */
+function edgeNodeLocations(shapeType: string, between: number): IVec[] | null {
+  const count = Math.max(0, Math.floor(between));
+  if (shapeType === ShapeType.Ellipse) {
+    return buildEllipseLocations(90 / (count + 1));
+  }
+  const shape = regularEdgeShape(shapeType);
+  return shape ? buildEdgeLocations(shape.corners, count) : null;
+}
+
+export const ConnectorEndpointLocationsOnDiamond: IVec[] = defaultEdgeLocations(
+  ShapeType.Diamond
+);
 
 export const ConnectorEndpointLocationsOnEllipse: IVec[] =
   buildEllipseLocations();
 
 export const ConnectorEndpointLocationsOnTriangleRight: IVec[] =
-  buildEdgeLocations([
-    [0, 0],
-    [1, 0.5],
-    [0, 1],
-  ]);
+  defaultEdgeLocations(ShapeType.TriangleRight);
 
-export const ConnectorEndpointLocationsOnHexagon: IVec[] = buildEdgeLocations(
-  [
-    [0.25, 0],
-    [0.75, 0],
-    [1, 0.5],
-    [0.75, 1],
-    [0.25, 1],
-    [0, 0.5],
-  ],
-  1
+export const ConnectorEndpointLocationsOnHexagon: IVec[] = defaultEdgeLocations(
+  ShapeType.Hexagon
 );
 
 export const ConnectorEndpointLocationsOnParallelogram: IVec[] =
-  buildEdgeLocations([
-    [0.2, 0],
-    [1, 0],
-    [0.8, 1],
-    [0, 1],
-  ]);
+  defaultEdgeLocations(ShapeType.Parallelogram);
 
-export const ConnectorEndpointLocationsOnTrapezoid: IVec[] = buildEdgeLocations(
-  [
-    [0.2, 0],
-    [0.8, 0],
-    [1, 1],
-    [0, 1],
-  ]
+export const ConnectorEndpointLocationsOnTrapezoid: IVec[] =
+  defaultEdgeLocations(ShapeType.Trapezoid);
+
+export const ConnectorEndpointLocationsOnStep: IVec[] = defaultEdgeLocations(
+  ShapeType.Step
 );
 
-export const ConnectorEndpointLocationsOnStep: IVec[] = buildEdgeLocations([
-  [0, 0],
-  [0.8, 0],
-  [1, 0.5],
-  [0.8, 1],
-  [1, 1],
-  [0, 1],
-  [0.2, 0.5],
-]);
-
-export const ConnectorEndpointLocationsOnCylinder: IVec[] = buildEdgeLocations([
-  [0, 0],
-  [1, 0],
-  [1, 1],
-  [0, 1],
-]);
+export const ConnectorEndpointLocationsOnCylinder: IVec[] =
+  defaultEdgeLocations(ShapeType.Cylinder);
 
 export const ConnectorEndpointLocationsOnCloud: IVec[] = [
   [0.25, 0.25],
@@ -166,84 +288,41 @@ export const ConnectorEndpointLocationsOnCloud: IVec[] = [
   [0.625, 0.2],
 ];
 
-export const ConnectorEndpointLocationsOnDocument: IVec[] = buildEdgeLocations([
-  [0, 0],
-  [1, 0],
-  [1, 1],
-  [0, 1],
-]);
+export const ConnectorEndpointLocationsOnDocument: IVec[] =
+  defaultEdgeLocations(ShapeType.Document);
 
-export const ConnectorEndpointLocationsOnNote: IVec[] = buildEdgeLocations([
-  [0, 0],
-  [0.8, 0],
-  [1, 0.2],
-  [1, 1],
-  [0, 1],
-]);
-
-export const ConnectorEndpointLocationsOnCube: IVec[] = buildEdgeLocations(
-  [
-    [0.2, 0],
-    [1, 0],
-    [1, 0.8],
-    [0.8, 1],
-    [0, 1],
-    [0, 0.2],
-  ],
-  1
+export const ConnectorEndpointLocationsOnNote: IVec[] = defaultEdgeLocations(
+  ShapeType.Note
 );
 
-export const ConnectorEndpointLocationsOnCallout: IVec[] = buildEdgeLocations([
-  [0, 0],
-  [1, 0],
-  [1, 0.75],
-  [0.6, 0.75],
-  [0.5, 1],
-  [0.4, 0.75],
-  [0, 0.75],
-]);
+export const ConnectorEndpointLocationsOnCube: IVec[] = defaultEdgeLocations(
+  ShapeType.Cube
+);
 
-export const ConnectorEndpointLocationsOnActor: IVec[] = buildEdgeLocations([
-  [0, 0],
-  [1, 0],
-  [1, 1],
-  [0, 1],
-]);
+export const ConnectorEndpointLocationsOnCallout: IVec[] = defaultEdgeLocations(
+  ShapeType.Callout
+);
+
+export const ConnectorEndpointLocationsOnActor: IVec[] = defaultEdgeLocations(
+  ShapeType.Actor
+);
 
 export const ConnectorEndpointLocationsOnDataStorage: IVec[] =
   ConnectorEndpointLocationsOnRectangle;
 
-export const ConnectorEndpointLocationsOnTape: IVec[] = buildEdgeLocations(
-  [
-    [0, 0],
-    [1, 0],
-    [1, 1],
-    [0, 1],
-  ],
-  3
+export const ConnectorEndpointLocationsOnTape: IVec[] = defaultEdgeLocations(
+  ShapeType.Tape
 );
 
 export const ConnectorEndpointLocationsOnInternalStorage: IVec[] =
-  buildEdgeLocations([
-    [0, 0],
-    [1, 0],
-    [1, 1],
-    [0, 1],
-  ]);
+  defaultEdgeLocations(ShapeType.InternalStorage);
 
-export const ConnectorEndpointLocationsOnLogicAnd: IVec[] = buildEdgeLocations([
-  [0, 0],
-  [1, 0],
-  [1, 1],
-  [0, 1],
-]);
+export const ConnectorEndpointLocationsOnLogicAnd: IVec[] =
+  defaultEdgeLocations(ShapeType.LogicAnd);
 
-export const ConnectorEndpointLocationsOnLogicOr: IVec[] = buildEdgeLocations([
-  [0, 0],
-  [1, 0],
-  [1, 1],
-  [0, 1],
-]);
+export const ConnectorEndpointLocationsOnLogicOr: IVec[] = defaultEdgeLocations(
+  ShapeType.LogicOr
+);
 
 export function isConnectorWithLabel(model: GfxModel | GfxLocalElementModel) {
   return model instanceof ConnectorElementModel && model.hasLabel();
@@ -420,6 +499,12 @@ export function getConnectionLocationsForElement(
     const shapeType = (ele as { shapeType: ShapeType }).shapeType;
     const stencilLocations = getStencilConstraintLocations(ele, shapeType);
     if (stencilLocations) return stencilLocations;
+
+    const edgeNodes = (ele as { edgeNodes?: number }).edgeNodes;
+    if (typeof edgeNodes === 'number') {
+      const locations = edgeNodeLocations(shapeType, edgeNodes);
+      if (locations) return { locations, fromStencil: false };
+    }
 
     switch (shapeType) {
       case ShapeType.Rect:

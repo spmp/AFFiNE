@@ -1,6 +1,10 @@
 import { EdgelessCRUDIdentifier } from '@blocksuite/affine-block-surface';
 import type { PickColorEvent } from '@blocksuite/affine-components/color-picker';
 import {
+  defaultEdgeNodes,
+  getConnectionLocationsForElement,
+} from '@blocksuite/affine-gfx-connector';
+import {
   type Color,
   ConnectorElementModel,
   ConnectorLabelOffsetAnchor,
@@ -31,12 +35,17 @@ import {
 import { fontSMStyle, fontXSStyle } from '@blocksuite/affine-shared/styles';
 import { unsafeCSSVarV2 } from '@blocksuite/affine-shared/theme';
 import { stopPropagation } from '@blocksuite/affine-shared/utils';
-import { deserializeXYWH, serializeXYWH } from '@blocksuite/global/gfx';
+import {
+  deserializeXYWH,
+  type IVec,
+  serializeXYWH,
+  Vec,
+} from '@blocksuite/global/gfx';
 import { SignalWatcher, WithDisposable } from '@blocksuite/global/lit';
 import type { EditorHost } from '@blocksuite/std';
 import type { GfxModel } from '@blocksuite/std/gfx';
 import { type ReferenceElement } from '@floating-ui/dom';
-import { css, html, LitElement, svg } from 'lit';
+import { css, html, LitElement, nothing, svg } from 'lit';
 import { property, state } from 'lit/decorators.js';
 
 const GRADIENT_DIRECTIONS = [
@@ -51,6 +60,8 @@ const GRADIENT_DIRECTIONS = [
 ] as const;
 const SHAPE_TYPE_OPTIONS = Object.values(ShapeType);
 const SHAPE_STYLE_OPTIONS = Object.values(ShapeStyle);
+/** Upper bound of a shape's "Nodes per edge" (E9). */
+const MAX_EDGE_NODES = 20;
 const STROKE_STYLE_OPTIONS = Object.values(StrokeStyle);
 const NOTE_SHADOW_LABELS: Record<string, string> = {
   [NOTE_SHADOWS[0]]: 'None',
@@ -508,6 +519,48 @@ export class PropertiesModal extends SignalWatcher(WithDisposable(LitElement)) {
     } finally {
       this._loadingStencilNames = false;
     }
+  }
+
+  /** E9: connector nodes between the corners on each edge. */
+  private _renderEdgeNodesRow(model: ShapeElementModel) {
+    const fallback = defaultEdgeNodes(model.shapeType);
+    if (fallback === null) return nothing;
+    return this._renderNumberRow(
+      'Nodes per edge',
+      model.edgeNodes ?? fallback,
+      value => this._setEdgeNodes(model, value),
+      { min: 0, max: MAX_EDGE_NODES, step: 1 }
+    );
+  }
+
+  /**
+   * Sets a shape's nodes per edge and moves each attached connector end to
+   * the nearest of the new nodes, so no end is left between nodes.
+   */
+  private _setEdgeNodes(model: ShapeElementModel, value: number) {
+    const crud = this.host.std.get(EdgelessCRUDIdentifier);
+    const edgeNodes = Math.max(0, Math.min(MAX_EDGE_NODES, Math.round(value)));
+    crud.updateElement(model.id, { edgeNodes });
+    const { locations } = getConnectionLocationsForElement(model);
+    const nearest = (position: IVec) =>
+      locations.reduce((best, node) =>
+        Vec.dist(node, position) < Vec.dist(best, position) ? node : best
+      );
+    for (const connector of crud.getElementsByType('connector')) {
+      if (!(connector instanceof ConnectorElementModel)) continue;
+      const update: Partial<Pick<ConnectorElementModel, 'source' | 'target'>> =
+        {};
+      for (const end of ['source', 'target'] as const) {
+        const { id, position } = connector[end];
+        if (id === model.id && position) {
+          update[end] = { id, position: [...nearest(position)] as IVec };
+        }
+      }
+      if (update.source || update.target) {
+        crud.updateElement(connector.id, update);
+      }
+    }
+    this.requestUpdate();
   }
 
   private _renderStencilNameRow(currentStencilName: string) {
@@ -1000,6 +1053,7 @@ export class PropertiesModal extends SignalWatcher(WithDisposable(LitElement)) {
       'textFlipY',
       'shadow',
       'stencilName',
+      'edgeNodes',
     ]);
 
     return html`
@@ -1030,6 +1084,7 @@ export class PropertiesModal extends SignalWatcher(WithDisposable(LitElement)) {
             value => this._updateProperty('radius', value),
             { min: 0, max: 1, step: 0.01 }
           )}
+          ${this._renderEdgeNodesRow(model)}
           ${this._renderStencilNameRow(model.stencilName ?? 'none')}
         `
       )}

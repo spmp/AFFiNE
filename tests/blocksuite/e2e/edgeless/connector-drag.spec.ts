@@ -222,6 +222,32 @@ test.describe('connector drags', () => {
     expect(after.target.id).toBeUndefined();
   });
 
+  test('a shape with 4 nodes per edge connects at those nodes (E9)', async ({
+    page,
+  }) => {
+    await edgelessCommonSetup(page);
+    const a = await addRect(page, [100, 100, 100, 100]);
+    const b = await addRect(page, [400, 100, 100, 100]);
+    await page.evaluate(
+      ([a, b]) => {
+        const root = document.querySelector('affine-edgeless-root') as any;
+        root.service.crud.updateElement(a, { edgeNodes: 4 });
+        root.service.crud.updateElement(b, { edgeNodes: 4 });
+      },
+      [a, b]
+    );
+    await drag(
+      page,
+      await nodeOf(page, a, [1, 0.2]),
+      await nodeOf(page, b, [0, 0.8])
+    );
+    const [c] = await connectors(page);
+    expect(c.source.id).toBe(a);
+    expect(c.source.position).toEqual([1, 0.2]);
+    expect(c.target.id).toBe(b);
+    expect(c.target.position).toEqual([0, 0.8]);
+  });
+
   test('moving a shape keeps its connector attached', async ({ page }) => {
     await edgelessCommonSetup(page);
     const a = await addRect(page, [100, 100, 100, 100]);

@@ -1,5 +1,6 @@
 export * from './adapter';
 export {
+  defaultEdgeNodes,
   getConnectionLocationsForElement,
   POINT_RING_WIDTH,
   pointRingHit,
