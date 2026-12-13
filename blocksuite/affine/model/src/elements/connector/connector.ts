@@ -115,6 +115,10 @@ export type ConnectorElementProps = BaseElementProps & {
   // Jump styles for connector intersections
   jumpStyle?: JumpStyle;
   jumpSize?: number;
+
+  // E13: deleted along with an object it is connected to (default true);
+  // when false the end on the deleted object floats where it was.
+  deleteWithObject?: boolean;
 } & ConnectorLabelProps;
 
 export class ConnectorElementModel extends GfxPrimitiveElementModel<ConnectorElementProps> {
@@ -573,6 +577,13 @@ export class ConnectorElementModel extends GfxPrimitiveElementModel<ConnectorEle
    */
   @field(10)
   accessor jumpSize!: number;
+
+  /**
+   * Deleted along with an object it is connected to. Off for a Line from
+   * the shapes menu: its end on the deleted object floats where it was.
+   */
+  @field(true)
+  accessor deleteWithObject!: boolean;
 
   @local()
   accessor xywh: SerializedXYWH = '[0,0,0,0]';

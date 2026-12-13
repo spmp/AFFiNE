@@ -106,6 +106,8 @@ export class ConnectorTool extends BaseTool<ConnectorToolOptions> {
         ? {
             frontEndpointStyle: PointStyle.None,
             rearEndpointStyle: PointStyle.None,
+            // E13: a Line survives deleting the objects it is connected to.
+            deleteWithObject: false,
           }
         : {}),
       controllers: [],

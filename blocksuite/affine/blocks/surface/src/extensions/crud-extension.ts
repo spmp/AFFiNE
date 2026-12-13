@@ -12,7 +12,8 @@ import { type BlockModel, Extension } from '@blocksuite/store';
 
 import type { SurfaceBlockModel } from '../surface-model';
 import { getLastPropsKey } from '../utils/get-last-props-key';
-import { isConnectable, isNoteBlock } from './query';
+import { withConnectedConnectors } from './connected-connectors';
+import { isNoteBlock } from './query';
 
 export const EdgelessCRUDIdentifier = createIdentifier<EdgelessCRUDExtension>(
   'AffineEdgelessCrudService'
@@ -44,13 +45,7 @@ export class EdgelessCRUDExtension extends Extension {
     }
 
     const gfx = this.std.get(GfxControllerIdentifier);
-    const set = new Set(elements);
-    elements.forEach(element => {
-      if (isConnectable(element)) {
-        const connectors = surface.getConnectors(element.id);
-        connectors.forEach(connector => set.add(connector));
-      }
-    });
+    const set = withConnectedConnectors(surface, elements);
 
     set.forEach(element => {
       if (isNoteBlock(element)) {

@@ -1488,6 +1488,7 @@ export class PropertiesModal extends SignalWatcher(WithDisposable(LitElement)) {
       'rearEndpointScale',
       'jumpStyle',
       'jumpSize',
+      'deleteWithObject',
       'cornerRadius',
       'rough',
       'roughness',
@@ -1621,6 +1622,11 @@ export class PropertiesModal extends SignalWatcher(WithDisposable(LitElement)) {
           )}
           ${this._renderCheckboxRow('Movable', !model.lockedBySelf, value =>
             this._updateProperty('lockedBySelf', !value)
+          )}
+          ${this._renderCheckboxRow(
+            'Delete with object',
+            model.deleteWithObject !== false,
+            value => this._updateProperty('deleteWithObject', value)
           )}
         `
       )}

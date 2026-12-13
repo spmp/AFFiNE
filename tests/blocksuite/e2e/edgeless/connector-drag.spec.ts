@@ -71,6 +71,7 @@ async function connectors(page: Page) {
       id: c.id as string,
       source: c.source as { id?: string; position?: number[] },
       target: c.target as { id?: string; position?: number[] },
+      deleteWithObject: c.deleteWithObject as boolean,
       mode: c.mode as number,
       ends: [c.frontEndpointStyle, c.rearEndpointStyle] as string[],
     }));
@@ -294,5 +295,58 @@ test.describe('connector drags', () => {
     expect(line.target.id).toBe(b);
     expect(line.mode).toBe(0);
     expect(line.ends).toEqual(['None', 'None']);
+  });
+
+  // E13 (Jasper 2026-12-12): "Delete with object" — on for connectors, off
+  // for a Line, so the Line survives its object's deletion with that end
+  // floating where it was.
+  test('Delete on a shape deletes its connector', async ({ page }) => {
+    await edgelessCommonSetup(page);
+    const a = await addRect(page, [100, 100, 100, 100]);
+    const b = await addRect(page, [400, 100, 100, 100]);
+    await drag(
+      page,
+      await nodeOf(page, a, [1, 0.5]),
+      await nodeOf(page, b, [0, 0.5])
+    );
+    expect(await connectors(page)).toHaveLength(1);
+    await select(page, a);
+    await page.keyboard.press('Delete');
+    await page.waitForTimeout(200);
+    expect(await connectors(page)).toHaveLength(0);
+  });
+
+  test('Delete on a shape keeps a Line attached to it, its end floating; undo reattaches', async ({
+    page,
+  }) => {
+    await edgelessCommonSetup(page);
+    const a = await addRect(page, [100, 100, 100, 100]);
+    const b = await addRect(page, [400, 100, 100, 100]);
+    await useLineTool(page);
+    await drag(
+      page,
+      await nodeOf(page, a, [1, 0.5]),
+      await nodeOf(page, b, [0, 0.5])
+    );
+    const [line] = await connectors(page);
+    expect(line.source.id).toBe(a);
+    expect(line.target.id).toBe(b);
+    expect(line.deleteWithObject).toBe(false);
+
+    await select(page, a);
+    await page.keyboard.press('Delete');
+    await page.waitForTimeout(200);
+    const [after] = await connectors(page);
+    expect(after?.id).toBe(line.id);
+    expect(after.source.id).toBeUndefined();
+    expect(after.source.position![0]).toBeCloseTo(200, 0);
+    expect(after.source.position![1]).toBeCloseTo(150, 0);
+    expect(after.target.id).toBe(b);
+
+    await page.keyboard.press('ControlOrMeta+z');
+    await page.waitForTimeout(300);
+    const [undone] = await connectors(page);
+    expect(undone.source.id).toBe(a);
+    expect(undone.target.id).toBe(b);
   });
 });

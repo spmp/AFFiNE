@@ -1,9 +1,10 @@
-import { isNoteBlock } from '@blocksuite/affine-block-surface';
-import type { Connectable } from '@blocksuite/affine-model';
+import {
+  isNoteBlock,
+  withConnectedConnectors,
+} from '@blocksuite/affine-block-surface';
 import type { GfxModel } from '@blocksuite/std/gfx';
 
 import type { EdgelessRootBlockComponent } from '../index.js';
-import { isConnectable } from './query.js';
 
 /**
  * Use deleteElementsV2 instead.
@@ -13,15 +14,8 @@ export function deleteElements(
   edgeless: EdgelessRootBlockComponent,
   elements: GfxModel[]
 ) {
-  const set = new Set(elements);
   const { service } = edgeless;
-
-  elements.forEach(element => {
-    if (isConnectable(element)) {
-      const connectors = service.getConnectors(element as Connectable);
-      connectors.forEach(connector => set.add(connector));
-    }
-  });
+  const set = withConnectedConnectors(service.surface, elements);
 
   set.forEach(element => {
     if (isNoteBlock(element)) {
