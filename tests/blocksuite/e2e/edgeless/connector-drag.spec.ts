@@ -71,6 +71,8 @@ async function connectors(page: Page) {
       id: c.id as string,
       source: c.source as { id?: string; position?: number[] },
       target: c.target as { id?: string; position?: number[] },
+      mode: c.mode as number,
+      ends: [c.frontEndpointStyle, c.rearEndpointStyle] as string[],
     }));
   });
 }
@@ -270,5 +272,27 @@ test.describe('connector drags', () => {
     const [after] = await connectors(page);
     expect(after.source.id).toBe(a);
     expect(after.target.id).toBe(b);
+  });
+
+  // E7 (2026-12-13): with the Line tool, a drag started on a node went
+  // through the node widget, which switched to the plain connector tool, so
+  // the result was a connector (last mode, arrow end) instead of a Line.
+  test('a Line dragged from a node to a node stays a Line', async ({
+    page,
+  }) => {
+    await edgelessCommonSetup(page);
+    const a = await addRect(page, [100, 100, 100, 100]);
+    const b = await addRect(page, [400, 100, 100, 100]);
+    await useLineTool(page);
+    await drag(
+      page,
+      await nodeOf(page, a, [1, 0.5]),
+      await nodeOf(page, b, [0, 0.5])
+    );
+    const [line] = await connectors(page);
+    expect(line.source.id).toBe(a);
+    expect(line.target.id).toBe(b);
+    expect(line.mode).toBe(0);
+    expect(line.ends).toEqual(['None', 'None']);
   });
 });

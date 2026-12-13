@@ -380,7 +380,14 @@ export class EdgelessConnectorAnchorsWidget extends WidgetComponent {
         const lastMode =
           std.get(EditPropsStore).lastProps$.value.connector.mode ??
           DEFAULT_CONNECTOR_MODE;
-        gfx.tool.setTool(ConnectorTool, { mode: lastMode });
+        // A drag from a node with the Line tool stays a Line (E7).
+        const current = gfx.tool.currentTool$.peek();
+        gfx.tool.setTool(
+          ConnectorTool,
+          current instanceof ConnectorTool && current.activatedOption.line
+            ? current.activatedOption
+            : { mode: lastMode }
+        );
         const tool = gfx.tool.get(ConnectorTool);
         const anchor = this._hoverConnection;
         if (anchor?.position) {
