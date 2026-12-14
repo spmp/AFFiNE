@@ -54,6 +54,8 @@ const DRAWIO_MARKER_DEFS: Record<
   async: { path: 'M 6 8 L 6 4 L 0 8 L 24 8' },
   dash: { path: 'M 0 2 L 12 14', strokeOnly: true },
   baseDash: { path: 'M 0 2 L 0 14', strokeOnly: true },
+  // E5: >| — an open arrow with a bar through its tip.
+  measure: { path: 'M 10 2 L 0 8 L 10 14 M 0 1 L 0 15', strokeOnly: true },
   cross: { path: 'M 0 2 L 12 14 M 12 2 L 0 14', strokeOnly: true },
   circle: {
     path: 'M 0 8 A 6 6 0 0 1 6 2 A 6 6 0 0 1 12 8 A 6 6 0 0 1 6 14 A 6 6 0 0 1 0 8 Z',
@@ -438,8 +440,7 @@ export function getArrowOptions(
   const endpointScale =
     end === 'Front'
       ? 'frontEndpointScale' in model
-        ? ((model as { frontEndpointScale?: number }).frontEndpointScale ??
-          100)
+        ? ((model as { frontEndpointScale?: number }).frontEndpointScale ?? 100)
         : 100
       : 'rearEndpointScale' in model
         ? ((model as { rearEndpointScale?: number }).rearEndpointScale ?? 100)
@@ -510,8 +511,15 @@ export function renderArrow(
   rc: RoughCanvas,
   options: ArrowOptions
 ) {
-  const { mode, end, bezierParameters, rough, strokeColor, strokeWidth, scale } =
-    options;
+  const {
+    mode,
+    end,
+    bezierParameters,
+    rough,
+    strokeColor,
+    strokeWidth,
+    scale,
+  } = options;
   const radians = Math.PI / 4;
   const size = DEFAULT_ARROW_SIZE * (strokeWidth / 2) * scale;
   const { points: arrowPoints } = getArrowPoints(
@@ -536,8 +544,15 @@ export function renderTriangle(
   rc: RoughCanvas,
   options: ArrowOptions
 ) {
-  const { mode, end, bezierParameters, rough, strokeColor, strokeWidth, scale } =
-    options;
+  const {
+    mode,
+    end,
+    bezierParameters,
+    rough,
+    strokeColor,
+    strokeWidth,
+    scale,
+  } = options;
   const radians = Math.PI / 6;
   const size = DEFAULT_ARROW_SIZE * (strokeWidth / 2) * scale;
   const { points: trianglePoints } = getArrowPoints(
@@ -569,8 +584,15 @@ export function renderDiamond(
   rc: RoughCanvas,
   options: ArrowOptions
 ) {
-  const { mode, end, rough, bezierParameters, strokeColor, strokeWidth, scale } =
-    options;
+  const {
+    mode,
+    end,
+    rough,
+    bezierParameters,
+    strokeColor,
+    strokeWidth,
+    scale,
+  } = options;
   const anchorPoint = getPointWithTangent(points, mode, end, bezierParameters);
   const size = 10 * (strokeWidth / 2) * scale;
   const { points: diamondPoints } = getDiamondPoints(anchorPoint, size, end);

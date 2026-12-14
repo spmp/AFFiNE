@@ -123,6 +123,7 @@ const DRAWIO_MARKERS = [
   'async',
   'dash',
   'baseDash',
+  'measure',
   'cross',
   'circle',
   'circlePlus',
@@ -193,6 +194,7 @@ const MARKER_ICON_PATHS: Record<
   async: { path: 'M 6 8 L 6 4 L 0 8 L 24 8', filled: true },
   dash: { path: 'M 0 2 L 12 14', strokeOnly: true },
   baseDash: { path: 'M 0 2 L 0 14', strokeOnly: true },
+  measure: { path: 'M 10 2 L 0 8 L 10 14 M 0 1 L 0 15', strokeOnly: true },
   cross: { path: 'M 0 2 L 12 14 M 12 2 L 0 14', strokeOnly: true },
   circle: {
     path: 'M 0 8 A 6 6 0 0 1 6 2 A 6 6 0 0 1 12 8 A 6 6 0 0 1 6 14 A 6 6 0 0 1 0 8 Z',

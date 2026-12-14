@@ -35,6 +35,8 @@ export enum PointStyle {
   EROneToMany = 'ERoneToMany',
   ERZeroToOne = 'ERzeroToOne',
   ERZeroToMany = 'ERzeroToMany',
+  // E5: an arrow with a bar at its tip (>|), for dimension lines.
+  Measure = 'measure',
 }
 
 export const PointStyleMap = createEnumMap(PointStyle);
