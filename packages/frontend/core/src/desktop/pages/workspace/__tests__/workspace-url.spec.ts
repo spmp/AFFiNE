@@ -8,6 +8,7 @@ import {
   readUseNameInUrl,
   setUseNameInUrl,
   toWorkspaceSlug,
+  workspaceAddress,
 } from '../workspace-url';
 
 // F-38: a workspace can be in the address by name (/workspace/aorangi-notes/…)
@@ -89,5 +90,73 @@ describe('the "Use workspace name in URL" setting and address (F-38)', () => {
       `/workspace/${encodeURIComponent('māori-kupu')}/all`
     );
     expect(addressWithWorkspaceName('/sign-in', 'x')).toBeNull();
+  });
+});
+
+// F-38 UAT (Jasper 2026-12-14): turning the setting off left the name in
+// the address, and the workspace switcher could not leave a workspace with
+// the setting on: the address of the newly chosen workspace was rewritten
+// to the old workspace's name before the new one had opened.
+describe('workspaceAddress: the address to show for the open workspace (F-38 UAT)', () => {
+  const ID = 'a1b2c3d4-0000-0000-0000-000000000001';
+  const OTHER = 'a1b2c3d4-0000-0000-0000-000000000002';
+  const workspaces = [
+    { id: ID, name: 'Aorangi Notes' },
+    { id: OTHER, name: 'Work' },
+  ];
+
+  it('on: the id in the address becomes the name', () => {
+    expect(workspaceAddress(`/workspace/${ID}/all`, ID, workspaces, true)).toBe(
+      '/workspace/aorangi-notes/all'
+    );
+  });
+
+  it('on: an address already showing the name is left alone', () => {
+    expect(
+      workspaceAddress('/workspace/aorangi-notes/all', ID, workspaces, true)
+    ).toBeNull();
+  });
+
+  it('off: the name in the address goes back to the id', () => {
+    expect(
+      workspaceAddress('/workspace/aorangi-notes/all', ID, workspaces, false)
+    ).toBe(`/workspace/${ID}/all`);
+  });
+
+  it('off: an address with the id is left alone', () => {
+    expect(
+      workspaceAddress(`/workspace/${ID}/all`, ID, workspaces, false)
+    ).toBeNull();
+  });
+
+  it('an address naming another workspace (switching to it) is left alone', () => {
+    expect(
+      workspaceAddress(`/workspace/${OTHER}/all`, ID, workspaces, true)
+    ).toBeNull();
+    expect(
+      workspaceAddress('/workspace/work/all', ID, workspaces, false)
+    ).toBeNull();
+  });
+
+  it('on, but the name is shared or has no letters: the id stays', () => {
+    const shared = [...workspaces, { id: 'x', name: 'aorangi notes' }];
+    expect(
+      workspaceAddress(`/workspace/${ID}/all`, ID, shared, true)
+    ).toBeNull();
+    expect(
+      workspaceAddress(
+        `/workspace/${ID}/all`,
+        ID,
+        [{ id: ID, name: '!!' }],
+        true
+      )
+    ).toBeNull();
+  });
+
+  it('keeps the rest of the address, and ignores non-workspace addresses', () => {
+    expect(workspaceAddress(`/workspace/${ID}`, ID, workspaces, true)).toBe(
+      '/workspace/aorangi-notes'
+    );
+    expect(workspaceAddress('/settings', ID, workspaces, true)).toBeNull();
   });
 });

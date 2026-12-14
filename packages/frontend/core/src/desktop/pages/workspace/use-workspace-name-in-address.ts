@@ -3,19 +3,13 @@ import { LiveData, useLiveData } from '@toeverything/infra';
 import { useEffect, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
-import {
-  addressWithWorkspaceName,
-  findWorkspaceForUrl,
-  nameInUrlSetting$,
-  toWorkspaceSlug,
-} from './workspace-url';
+import { nameInUrlSetting$, workspaceAddress } from './workspace-url';
 
 /**
  * F-38: with "Use workspace name in URL" on for this workspace, the address
  * shows its name instead of its id (`/workspace/<name>/…`), replacing the
- * current entry so there's no extra history step. Skipped when the name
- * has no letters or digits, or another workspace has the same name (the
- * name would not find this one). Off: the address is left as it is.
+ * current entry so there's no extra history step. Off, a name in the
+ * address goes back to the id. See `workspaceAddress`.
  */
 export function useWorkspaceNameInAddress(
   workspace: Workspace | null,
@@ -34,14 +28,14 @@ export function useWorkspaceNameInAddress(
   );
 
   useEffect(() => {
-    if (!workspace || !on) return;
-    const name = workspaces.find(w => w.id === workspace.id)?.name;
-    const slug = toWorkspaceSlug(name);
-    if (!slug || findWorkspaceForUrl(slug, workspaces)?.id !== workspace.id) {
-      return;
-    }
-    const next = addressWithWorkspaceName(location.pathname, slug);
-    if (!next || next === location.pathname) return;
+    if (!workspace) return;
+    const next = workspaceAddress(
+      location.pathname,
+      workspace.id,
+      workspaces,
+      on === true
+    );
+    if (!next) return;
     Promise.resolve(
       navigate(next + location.search + location.hash, { replace: true })
     ).catch(console.error);

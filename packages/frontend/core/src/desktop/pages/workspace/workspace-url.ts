@@ -77,3 +77,33 @@ export function addressWithWorkspaceName(pathname: string, slug: string) {
   if (!match) return null;
   return `/workspace/${encodeURIComponent(slug)}${match[1] ?? ''}`;
 }
+
+/**
+ * The address to show for the open workspace, or `null` to leave it: with
+ * the setting on, its id becomes its name; off, its name goes back to its
+ * id. Only when the address names this workspace: right after switching,
+ * the address already names the next one and must be left alone. The name
+ * is used only when it finds this workspace (has letters or digits, not
+ * shared with another).
+ */
+export function workspaceAddress(
+  pathname: string,
+  workspaceId: string,
+  workspaces: { id: string; name?: string }[],
+  useName: boolean
+) {
+  const match = pathname.match(/^\/workspace\/([^/]+)(\/.*)?$/);
+  if (!match) return null;
+  const [, segment, rest = ''] = match;
+  if (findWorkspaceForUrl(segment, workspaces)?.id !== workspaceId) {
+    return null;
+  }
+  const slug = toWorkspaceSlug(
+    workspaces.find(w => w.id === workspaceId)?.name
+  );
+  const nameWorks =
+    !!slug && findWorkspaceForUrl(slug, workspaces)?.id === workspaceId;
+  const wanted = useName && nameWorks ? encodeURIComponent(slug) : workspaceId;
+  if (segment === wanted) return null;
+  return `/workspace/${wanted}${rest}`;
+}
