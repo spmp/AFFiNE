@@ -553,9 +553,10 @@ export class SurfaceRefBlockComponent extends BlockComponent<SurfaceRefBlockMode
       host
         .querySelectorAll<FrameBlockComponent>('affine-frame')
         .forEach(view => {
-          const hidden = hiddenFrameIds.has(view.dataset.blockId ?? '');
-          view.style.display = hidden ? 'none' : '';
-          view.showBorder = showInnerFrames;
+          const id = view.dataset.blockId ?? '';
+          view.style.display = hiddenFrameIds.has(id) ? 'none' : '';
+          // The referenced frame itself never shows its border.
+          view.showBorder = showInnerFrames && id !== referenceElement.id;
         });
 
       host
@@ -623,6 +624,25 @@ export class SurfaceRefBlockComponent extends BlockComponent<SurfaceRefBlockMode
           this.std.host,
           surface.elementModels,
           referenceElement
+        );
+
+        // The preview root, frames and notes render after mount, so apply
+        // the options again as their views arrive (E14: otherwise the grid
+        // showed with Grid off).
+        let applyQueued = false;
+        _disposable.add(
+          this.std.view.viewUpdated.subscribe(({ type, method }) => {
+            if (type !== 'block' || method !== 'add' || applyQueued) return;
+            applyQueued = true;
+            queueMicrotask(() => {
+              applyQueued = false;
+              applyRenderOptions(
+                this.std.host,
+                surface.elementModels,
+                referenceElement
+              );
+            });
+          })
         );
 
         _disposable.add(
