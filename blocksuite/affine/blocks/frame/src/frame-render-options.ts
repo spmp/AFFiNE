@@ -35,13 +35,29 @@ export function renderFrameRenderOptionToggles(
   store: Store,
   model: ModelWithRenderOptions
 ) {
-  const current = resolveFrameRenderOptions(model.props.frameRenderOptions);
+  const read = () => resolveFrameRenderOptions(model.props.frameRenderOptions);
+  const current = read();
+  const style = (on: boolean) =>
+    `padding:0 6px;height:24px;white-space:nowrap;${on ? 'background-color:var(--affine-hover-color);' : ''}`;
+  // The open menu is not re-rendered when the options change, so each click
+  // reads the options afresh and updates the buttons itself (E14 UAT).
   const toggle = (key: keyof FrameRenderOptions) => (event: Event) => {
     event.stopPropagation();
+    const options = read();
     store.captureSync();
     store.updateBlock(model as never, {
-      frameRenderOptions: { ...current, [key]: !current[key] },
+      frameRenderOptions: { ...options, [key]: !options[key] },
     });
+    const next = read();
+    const row = (event.currentTarget as HTMLElement | null)?.parentElement;
+    row
+      ?.querySelectorAll<HTMLElement>('[data-render-option]')
+      .forEach(button => {
+        const on =
+          next[button.dataset.renderOption as keyof FrameRenderOptions];
+        button.setAttribute('aria-pressed', on ? 'true' : 'false');
+        button.setAttribute('style', style(on));
+      });
   };
   const item = (
     key: keyof FrameRenderOptions,
@@ -49,10 +65,11 @@ export function renderFrameRenderOptionToggles(
     name = label.toLowerCase()
   ) =>
     html`<editor-menu-action
+      data-render-option=${key}
       aria-label=${`Show ${name}`}
       aria-pressed=${current[key] ? 'true' : 'false'}
       @click=${toggle(key)}
-      style=${`padding:0 6px;height:24px;white-space:nowrap;${current[key] ? 'background-color:var(--affine-hover-color);' : ''}`}
+      style=${style(current[key])}
     >
       ${label}
     </editor-menu-action>`;

@@ -145,6 +145,34 @@ test.describe('frame sizing', () => {
     expect(await frameRenderOptions(page)).toMatchObject({ showGrid: true });
   });
 
+  // E14 UAT (Jasper 2026-12-13): the open menu kept stale options, so Grid
+  // could not be turned off again and other toggles changed the grid.
+  test('in a page, Grid toggles on and off again in the open menu; other toggles leave it', async ({
+    page,
+  }) => {
+    await createSurfaceRefFromFrame(page);
+    await openFrameSizeMenu(page);
+    const grid = page.getByLabel('Show grid').first();
+    await grid.click();
+    await waitNextFrame(page, 200);
+    expect(await frameRenderOptions(page)).toMatchObject({ showGrid: true });
+    await expect(grid).toHaveAttribute('aria-pressed', 'true');
+
+    await grid.click();
+    await waitNextFrame(page, 200);
+    expect(await frameRenderOptions(page)).toMatchObject({ showGrid: false });
+    await expect(grid).toHaveAttribute('aria-pressed', 'false');
+
+    await grid.click();
+    await waitNextFrame(page, 200);
+    await page.getByLabel('Show inner frames').first().click();
+    await waitNextFrame(page, 200);
+    expect(await frameRenderOptions(page)).toMatchObject({
+      showGrid: true,
+      showInnerFrames: true,
+    });
+  });
+
   test('in edgeless, the Frame size menu toggles the frame notes', async ({
     page,
   }) => {
