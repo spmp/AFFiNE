@@ -22,7 +22,7 @@ describe('Shape dotted stroke', () => {
       'setLineDash'
     ).mockImplementation(function (
       this: CanvasRenderingContext2D,
-      segments: number[]
+      segments: Iterable<number>
     ) {
       dashes.push([...segments]);
       original.call(this, segments);
