@@ -77,6 +77,16 @@ export function defaultBezierControls(start: IVec, end: IVec): [IVec, IVec] {
   return [Vec.add(along, up), Vec.sub(up, along)];
 }
 
+/** The absolute control points of a Bezier from `start` to `end`. */
+export function bezierControlPoints(
+  start: IVec,
+  end: IVec,
+  controls?: [IVec, IVec]
+): [IVec, IVec] {
+  const [c0, c1] = controls ?? defaultBezierControls(start, end);
+  return [Vec.add(start, c0), Vec.add(end, c1)];
+}
+
 /**
  * The cubic Bezier from `start` to `end`; `controls` are offsets of its
  * control points from the start and from the end.

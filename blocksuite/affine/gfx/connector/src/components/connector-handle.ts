@@ -20,7 +20,7 @@ import {
 import { GfxControllerIdentifier } from '@blocksuite/std/gfx';
 import type { Store } from '@blocksuite/store';
 import { consume } from '@lit/context';
-import { css, html, LitElement, nothing, type TemplateResult } from 'lit';
+import { css, html, LitElement, nothing, svg, type TemplateResult } from 'lit';
 import { property, query } from 'lit/decorators.js';
 import { styleMap } from 'lit/directives/style-map.js';
 
@@ -29,6 +29,7 @@ import {
   buildJumpOrder,
   updateConnectorJumps as calculateConnectorJumps,
 } from '../jump-calculator';
+import { defaultBezierControls } from '../sampled-path';
 import {
   type ConnectorSegment,
   constrainDrag,
@@ -116,6 +117,26 @@ export class EdgelessConnectorHandle extends WithDisposable(LitElement) {
     }
     .segment-handle.vertical {
       cursor: col-resize; /* Vertical segments move left/right */
+    }
+    /* E6: Bezier control point and Arc middle handles */
+    .bezier-handle,
+    .arc-handle {
+      border-color: var(--affine-primary-color);
+      cursor: move;
+    }
+    .curve-guides {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 1px;
+      height: 1px;
+      overflow: visible;
+      pointer-events: none;
+    }
+    .curve-guides line {
+      stroke: var(--affine-primary-color);
+      stroke-width: 1;
+      stroke-dasharray: 3 3;
     }
   `;
 
@@ -516,6 +537,112 @@ export class EdgelessConnectorHandle extends WithDisposable(LitElement) {
     _disposables.addFromEvent(document, 'pointerup', onUp);
   }
 
+  /** The ends of the connector, absolute. */
+  private _ends(): [IVec, IVec] {
+    const { connector } = this;
+    const path = connector.absolutePath;
+    return [
+      [path[0][0], path[0][1]],
+      [path[path.length - 1][0], path[path.length - 1][1]],
+    ];
+  }
+
+  private _bezierControls(): [IVec, IVec] {
+    const [start, end] = this._ends();
+    return this.connector.bezierControls ?? defaultBezierControls(start, end);
+  }
+
+  /**
+   * E6: drag a Bezier control point (`control` 0 or 1) or an Arc's middle
+   * (`control` 'arc'). One undo step per drag.
+   */
+  private _curveHandlePointerDown(e: PointerEvent, control: 0 | 1 | 'arc') {
+    const { gfx, connector, slots } = this;
+    e.stopPropagation();
+    const editPropsStore = this.std.get(EditPropsStore);
+    const snapToGrid =
+      editPropsStore.getStorage('edgelessConnectorSnapToGrid') ??
+      editPropsStore.getStorage('edgelessSnapToGrid') ??
+      false;
+    const gridSize = editPropsStore.getStorage('edgelessGridSize') ?? 20;
+    const [start, end] = this._ends();
+    const dragging = new DisposableGroup();
+
+    this.doc.captureSync();
+    slots.elementResizeStart.next();
+
+    dragging.addFromEvent(document, 'pointermove', move => {
+      let point = gfx.viewport.toModelCoordFromClientCoord([move.x, move.y]);
+      if (snapToGrid && gridSize > 0 && control !== 'arc') {
+        point = point.map(v => Math.round(v / gridSize) * gridSize) as IVec;
+      }
+      if (control === 'arc') {
+        // Signed bulge of the point from the chord (left of start -> end is
+        // positive), at most a half circle; the radius of the circle through
+        // both ends with that bulge.
+        const d = Vec.dist(start, end);
+        if (d < 1e-6) return;
+        const left: IVec = [(end[1] - start[1]) / d, -(end[0] - start[0]) / d];
+        const s = Vec.dpr(Vec.sub(point, Vec.lrp(start, end, 0.5)), left);
+        const bulge = Math.min(Math.max(Math.abs(s), 1), d / 2);
+        const r = (bulge * bulge + (d / 2) ** 2) / (2 * bulge);
+        connector.arcRadius = (Math.round(r * 100) / 100) * (s < 0 ? -1 : 1);
+      } else {
+        const next = this._bezierControls().map(c => [c[0], c[1]]) as [
+          IVec,
+          IVec,
+        ];
+        next[control] = Vec.sub(point, control === 0 ? start : end);
+        connector.bezierControls = next;
+      }
+      this.requestUpdate();
+    });
+
+    dragging.addFromEvent(document, 'pointerup', () => {
+      this.doc.captureSync();
+      dragging.dispose();
+      slots.elementResizeEnd.next();
+    });
+    this._disposables.add(dragging);
+  }
+
+  private _renderCurveHandles(zoom: number) {
+    const { connector } = this;
+    const origin: IVec = [connector.x, connector.y];
+    const toView = (p: IVec) => Vec.mul(Vec.sub(p, origin), zoom);
+    const handle = (p: IVec, cls: string, control: 0 | 1 | 'arc') => {
+      const at = Vec.subScalar(toView(p), HALF_SIZE);
+      return html`<div
+        class="line-controller ${cls}"
+        data-control=${control}
+        style=${styleMap({
+          transform: `translate3d(${at[0]}px,${at[1]}px,0)`,
+        })}
+        @pointerdown=${(e: PointerEvent) =>
+          this._curveHandlePointerDown(e, control)}
+      ></div>`;
+    };
+
+    if (connector.mode === ConnectorMode.Arc) {
+      const mid = connector.getPointByOffsetDistance(0.5);
+      return handle([mid[0], mid[1]], 'arc-handle', 'arc');
+    }
+
+    const [start, end] = this._ends();
+    const [c0, c1] = this._bezierControls();
+    const p0 = Vec.add(start, c0);
+    const p1 = Vec.add(end, c1);
+    const line = (a: IVec, b: IVec) => {
+      const [x1, y1] = toView(a);
+      const [x2, y2] = toView(b);
+      return svg`<line x1=${x1} y1=${y1} x2=${x2} y2=${y2}></line>`;
+    };
+    return html`
+      <svg class="curve-guides">${line(start, p0)}${line(end, p1)}</svg>
+      ${handle(p0, 'bezier-handle', 0)} ${handle(p1, 'bezier-handle', 1)}
+    `;
+  }
+
   private _capPointerDown(e: PointerEvent, connection: 'target' | 'source') {
     const { gfx, connector, slots, _disposables } = this;
     e.stopPropagation();
@@ -633,6 +760,12 @@ export class EdgelessConnectorHandle extends WithDisposable(LitElement) {
         style=${styleMap(startStyle)}
       ></div>
       ${segmentHandles}
+      ${
+        (mode === ConnectorMode.Arc || mode === ConnectorMode.Bezier) &&
+        path.length >= 2
+          ? this._renderCurveHandles(zoom)
+          : nothing
+      }
       <div class="line-controller line-end" style=${styleMap(endStyle)}></div>
     `;
   }

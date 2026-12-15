@@ -86,9 +86,9 @@ async function select(page: Page, id: string) {
   await page.waitForTimeout(200);
 }
 
-/** View coordinates of the selected connector's end handle. */
-async function endHandle(page: Page, side: 'start' | 'end') {
-  return page.evaluate(side => {
+/** View coordinates of the centre of an element, searched through shadow roots. */
+async function handleCenter(page: Page, selector: string) {
+  return page.evaluate(selector => {
     const deep = (root: any, sel: string): Element | null => {
       const found = root.querySelector?.(sel);
       if (found) return found;
@@ -100,11 +100,16 @@ async function endHandle(page: Page, side: 'start' | 'end') {
       }
       return null;
     };
-    const handle = deep(document, 'edgeless-connector-handle') as any;
-    const cap = (handle.shadowRoot ?? handle).querySelector(`.line-${side}`);
-    const r = cap.getBoundingClientRect();
+    const el = deep(document, selector);
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-  }, side);
+  }, selector);
+}
+
+/** View coordinates of the selected connector's end handle. */
+async function endHandle(page: Page, side: 'start' | 'end') {
+  return (await handleCenter(page, `.line-controller.line-${side}`))!;
 }
 
 async function toolName(page: Page) {
@@ -401,5 +406,84 @@ test.describe('connector drags', () => {
     expect(list.target.id).toBe(b);
     // The ends are now [200,350] and [500,450]; the arc's middle moved.
     expect(Math.hypot(mid[0] - 350, mid[1] - 200)).toBeGreaterThan(20);
+  });
+
+  // E6 UAT (Jasper 2026-12-14): a Bezier needs handles for its control
+  // points, like the segment handles of an elbowed connector; an Arc gets a
+  // handle in its middle that sets the radius.
+  async function addCurve(page: Page, props: Record<string, unknown>) {
+    return page.evaluate(props => {
+      const root = document.querySelector('affine-edgeless-root') as any;
+      return root.service.crud.addElement('connector', {
+        source: { position: [200, 300] },
+        target: { position: [500, 300] },
+        ...props,
+      }) as string;
+    }, props);
+  }
+
+  async function connectorProp(page: Page, id: string, key: string) {
+    return page.evaluate(
+      ([id, key]) => {
+        const root = document.querySelector('affine-edgeless-root') as any;
+        return root.gfx.getElementById(id)[key];
+      },
+      [id, key]
+    );
+  }
+
+  test('a selected Bezier shows a handle per control point; dragging one moves it', async ({
+    page,
+  }) => {
+    await edgelessCommonSetup(page);
+    const id = await addCurve(page, {
+      mode: 5,
+      bezierControls: [
+        [0, -100],
+        [0, -100],
+      ],
+    });
+    await select(page, id);
+    // control points at [200,200] and [500,200]
+    const h0 = await handleCenter(page, '.bezier-handle[data-control="0"]');
+    const h1 = await handleCenter(page, '.bezier-handle[data-control="1"]');
+    expect(h0).not.toBeNull();
+    expect(h1).not.toBeNull();
+    const at0 = await view(page, 200, 200);
+    expect(Math.abs(h0!.x - at0.x)).toBeLessThan(2);
+    expect(Math.abs(h0!.y - at0.y)).toBeLessThan(2);
+
+    await drag(page, h1!, await view(page, 560, 420));
+    const controls = (await connectorProp(
+      page,
+      id,
+      'bezierControls'
+    )) as number[][];
+    expect(controls[0]).toEqual([0, -100]);
+    expect(controls[1][0]).toBeCloseTo(60, 0);
+    expect(controls[1][1]).toBeCloseTo(120, 0);
+    // Still selected, so the next drag works too.
+    expect(
+      await handleCenter(page, '.bezier-handle[data-control="1"]')
+    ).not.toBeNull();
+  });
+
+  test("a selected Arc's middle handle sets its radius and side", async ({
+    page,
+  }) => {
+    await edgelessCommonSetup(page);
+    const id = await addCurve(page, { mode: 4, arcRadius: 300 });
+    await select(page, id);
+    const h = await handleCenter(page, '.arc-handle');
+    expect(h).not.toBeNull();
+
+    // A bulge of 150 over a 300 chord is a half circle: radius 150, up.
+    await drag(page, h!, await view(page, 350, 150));
+    expect(await connectorProp(page, id, 'arcRadius')).toBeCloseTo(150, 0);
+
+    // Dragged below the chord by 50: the other side, r = (50^2 + 150^2) / 100.
+    const h2 = await handleCenter(page, '.arc-handle');
+    await drag(page, h2!, await view(page, 350, 350));
+    expect(await connectorProp(page, id, 'arcRadius')).toBeCloseTo(-250, 0);
   });
 });

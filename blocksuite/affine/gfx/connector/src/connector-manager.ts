@@ -61,7 +61,12 @@ import {
   POINT_RING_WIDTH,
 } from './connector-anchor-utils.js';
 import { computePoints } from './connector-routing-points.js';
-import { sampleArc, sampleBezier, toPointLocations } from './sampled-path.js';
+import {
+  bezierControlPoints,
+  sampleArc,
+  sampleBezier,
+  toPointLocations,
+} from './sampled-path.js';
 
 // Re-export extracted anchor utilities so existing imports from
 // `connector-manager` continue to work during/after branch restacks.
@@ -820,7 +825,20 @@ export class ConnectorPathGenerator extends PathGenerator {
     const bound =
       connector.mode === ConnectorMode.Curve
         ? getBezierCurveBoundingBox(getBezierParameters(points))
-        : getBoundFromPoints(points);
+        : connector.mode === ConnectorMode.Bezier && points.length > 1
+          ? // E6: include the control points, so their handles sit inside
+            // the selection (the element toolbar goes above, not on them).
+            getBoundFromPoints([
+              ...points,
+              ...bezierControlPoints(
+                points[0],
+                points[points.length - 1],
+                'bezierControls' in connector
+                  ? connector.bezierControls
+                  : undefined
+              ),
+            ])
+          : getBoundFromPoints(points);
     const relativePoints = points.map((p: PointLocation) => {
       return p.setVec(Vec.sub(p, [bound.x, bound.y]));
     });
