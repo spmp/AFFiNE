@@ -58,6 +58,17 @@ export enum ConnectorMode {
   Orthogonal,
   Curve,
   Rounded,
+  // E6: drawn as fine polylines.
+  Arc,
+  Bezier,
+}
+
+/**
+ * Arc and Bezier connectors are sampled into a fine polyline (E6): their
+ * geometry (nearest point, offsets, hit tests) is the polyline's.
+ */
+export function isSampledConnectorMode(mode: ConnectorMode) {
+  return mode === ConnectorMode.Arc || mode === ConnectorMode.Bezier;
 }
 
 export const DEFAULT_CONNECTOR_MODE = ConnectorMode.Curve;

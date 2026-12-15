@@ -61,6 +61,7 @@ import {
   POINT_RING_WIDTH,
 } from './connector-anchor-utils.js';
 import { computePoints } from './connector-routing-points.js';
+import { sampleArc, sampleBezier, toPointLocations } from './sampled-path.js';
 
 // Re-export extracted anchor utilities so existing imports from
 // `connector-manager` continue to work during/after branch restacks.
@@ -934,6 +935,26 @@ export class ConnectorPathGenerator extends PathGenerator {
       return path.map(p => new PointLocation(p));
     } else if (mode === ConnectorMode.Curve) {
       return this._generateCurveConnectorPath(connector);
+    } else if (mode === ConnectorMode.Arc || mode === ConnectorMode.Bezier) {
+      // E6: the curve between the Straight connector's ends, sampled.
+      const ends = this._generateStraightConnectorPath(connector);
+      if (ends.length < 2) return ends;
+      const [start, end] = ends.map(p => [p[0], p[1]] as IVec);
+      const points =
+        mode === ConnectorMode.Arc
+          ? sampleArc(
+              start,
+              end,
+              'arcRadius' in connector ? connector.arcRadius : undefined
+            )
+          : sampleBezier(
+              start,
+              end,
+              'bezierControls' in connector
+                ? connector.bezierControls
+                : undefined
+            );
+      return toPointLocations(points);
     }
     throw new Error('unknown connector mode');
   }

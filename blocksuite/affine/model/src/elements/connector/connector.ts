@@ -35,6 +35,7 @@ import {
   FontFamily,
   FontStyle,
   FontWeight,
+  isSampledConnectorMode,
   type PointStyle,
   StrokeStyle,
   TextAlign,
@@ -61,6 +62,8 @@ export const getConnectorModeName = (mode: ConnectorMode) => {
     [ConnectorMode.Straight]: 'Straight',
     [ConnectorMode.Orthogonal]: 'Elbowed',
     [ConnectorMode.Curve]: 'Curve',
+    [ConnectorMode.Arc]: 'Arc',
+    [ConnectorMode.Bezier]: 'Bezier',
     [ConnectorMode.Rounded]: 'Rounded',
   }[mode];
 };
@@ -115,6 +118,11 @@ export type ConnectorElementProps = BaseElementProps & {
   // Jump styles for connector intersections
   jumpStyle?: JumpStyle;
   jumpSize?: number;
+
+  // E6: Arc radius (sign picks the side) and Bezier control points
+  // (offsets from the start and from the end).
+  arcRadius?: number;
+  bezierControls?: [IVec, IVec];
 
   // E13: deleted along with an object it is connected to (default true);
   // when false the end on the deleted object floats where it was.
@@ -204,7 +212,11 @@ export class ConnectorElementModel extends GfxPrimitiveElementModel<ConnectorEle
       return Vec.nearestPointOnLineSegment(first, last, point, true);
     }
 
-    if (mode === ConnectorMode.Orthogonal || mode === ConnectorMode.Rounded) {
+    if (
+      mode === ConnectorMode.Orthogonal ||
+      mode === ConnectorMode.Rounded ||
+      isSampledConnectorMode(mode)
+    ) {
       const points = path.map<IVec>(p => [p[0], p[1]]);
       return Polyline.nearestPoint(points, point);
     }
@@ -248,7 +260,11 @@ export class ConnectorElementModel extends GfxPrimitiveElementModel<ConnectorEle
       return pl / fl;
     }
 
-    if (mode === ConnectorMode.Orthogonal || mode === ConnectorMode.Rounded) {
+    if (
+      mode === ConnectorMode.Orthogonal ||
+      mode === ConnectorMode.Rounded ||
+      isSampledConnectorMode(mode)
+    ) {
       const points = path.map<IVec>(p => [p[0], p[1]]);
       const p = Polyline.nearestPoint(points, point);
       const pl = Polyline.lenAtPoint(points, p);
@@ -285,7 +301,11 @@ export class ConnectorElementModel extends GfxPrimitiveElementModel<ConnectorEle
       h = bounds.h;
     }
 
-    if (mode === ConnectorMode.Orthogonal || mode === ConnectorMode.Rounded) {
+    if (
+      mode === ConnectorMode.Orthogonal ||
+      mode === ConnectorMode.Rounded ||
+      isSampledConnectorMode(mode)
+    ) {
       const points = path.map<IVec>(p => [p[0], p[1]]);
       const point = Polyline.pointAt(points, offsetDistance);
       if (point) return point;
@@ -577,6 +597,20 @@ export class ConnectorElementModel extends GfxPrimitiveElementModel<ConnectorEle
    */
   @field(10)
   accessor jumpSize!: number;
+
+  /**
+   * Arc mode (E6): the radius; positive bulges to the left of start -> end,
+   * negative to the right. Unset: the distance between the ends.
+   */
+  @field()
+  accessor arcRadius: number | undefined = undefined;
+
+  /**
+   * Bezier mode (E6): the control points as offsets from the start and from
+   * the end, so the curve follows its ends. Unset: a symmetric bulge.
+   */
+  @field()
+  accessor bezierControls: [IVec, IVec] | undefined = undefined;
 
   /**
    * Deleted along with an object it is connected to. Off for a Line from

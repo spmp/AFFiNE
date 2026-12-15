@@ -1,6 +1,7 @@
 import { EdgelessCRUDIdentifier } from '@blocksuite/affine-block-surface';
 import type { PickColorEvent } from '@blocksuite/affine-components/color-picker';
 import {
+  defaultBezierControls,
   defaultEdgeNodes,
   getConnectionLocationsForElement,
 } from '@blocksuite/affine-gfx-connector';
@@ -105,6 +106,8 @@ const CONNECTOR_MODE_OPTIONS = [
   ConnectorMode.Orthogonal,
   ConnectorMode.Curve,
   ConnectorMode.Rounded,
+  ConnectorMode.Arc,
+  ConnectorMode.Bezier,
 ];
 const DRAWIO_MARKERS = [
   'classic',
@@ -1478,6 +1481,69 @@ export class PropertiesModal extends SignalWatcher(WithDisposable(LitElement)) {
     `;
   }
 
+  /** E6: Arc's radius; Bezier's control points (offsets from its ends). */
+  private _renderArcBezierSection(model: ConnectorElementModel) {
+    const path = model.absolutePath;
+    const start: IVec = path.length ? [path[0][0], path[0][1]] : [0, 0];
+    const end: IVec = path.length
+      ? [path[path.length - 1][0], path[path.length - 1][1]]
+      : [0, 0];
+    const round = (v: number) => Math.round(v * 100) / 100;
+
+    if (model.mode === ConnectorMode.Arc) {
+      return this._renderSection(
+        'Arc',
+        this._renderNumberRow(
+          'Arc radius',
+          round(model.arcRadius ?? Vec.dist(start, end)),
+          value => this._updateProperty('arcRadius', value),
+          { step: 1 }
+        )
+      );
+    }
+
+    if (model.mode === ConnectorMode.Bezier) {
+      const controls =
+        model.bezierControls ?? defaultBezierControls(start, end);
+      const setControl = (index: 0 | 1, axis: 0 | 1) => (value: number) => {
+        const next = controls.map(c => [c[0], c[1]]) as [IVec, IVec];
+        next[index][axis] = value;
+        this._updateProperty('bezierControls', next);
+      };
+      return this._renderSection(
+        'Bezier',
+        html`
+          ${this._renderNumberRow(
+            'Start control X',
+            round(controls[0][0]),
+            setControl(0, 0),
+            { step: 1 }
+          )}
+          ${this._renderNumberRow(
+            'Start control Y',
+            round(controls[0][1]),
+            setControl(0, 1),
+            { step: 1 }
+          )}
+          ${this._renderNumberRow(
+            'End control X',
+            round(controls[1][0]),
+            setControl(1, 0),
+            { step: 1 }
+          )}
+          ${this._renderNumberRow(
+            'End control Y',
+            round(controls[1][1]),
+            setControl(1, 1),
+            { step: 1 }
+          )}
+        `
+      );
+    }
+
+    return nothing;
+  }
+
   private _renderConnectorProperties(model: ConnectorElementModel) {
     const knownKeys = new Set([
       'mode',
@@ -1490,6 +1556,8 @@ export class PropertiesModal extends SignalWatcher(WithDisposable(LitElement)) {
       'rearEndpointScale',
       'jumpStyle',
       'jumpSize',
+      'arcRadius',
+      'bezierControls',
       'deleteWithObject',
       'cornerRadius',
       'rough',
@@ -1632,6 +1700,7 @@ export class PropertiesModal extends SignalWatcher(WithDisposable(LitElement)) {
           )}
         `
       )}
+      ${this._renderArcBezierSection(model)}
       ${this._renderSection(
         'Label',
         html`

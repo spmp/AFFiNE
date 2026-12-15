@@ -1,5 +1,8 @@
 import type { ConnectorElementModel } from '@blocksuite/affine-model';
-import { ConnectorMode } from '@blocksuite/affine-model';
+import {
+  ConnectorMode,
+  isSampledConnectorMode,
+} from '@blocksuite/affine-model';
 import type { IVec, PointLocation } from '@blocksuite/global/gfx';
 
 /**
@@ -85,7 +88,10 @@ export function updateConnectorJumps(
 ): RoutedPoint[] {
   const { absolutePath: path, jumpStyle } = connector;
 
-  if (connector.mode === ConnectorMode.Curve) {
+  if (
+    connector.mode === ConnectorMode.Curve ||
+    isSampledConnectorMode(connector.mode)
+  ) {
     return [];
   }
 
@@ -113,7 +119,10 @@ export function updateConnectorJumps(
         continue;
       }
 
-      if (other.mode === ConnectorMode.Curve) {
+      if (
+        other.mode === ConnectorMode.Curve ||
+        isSampledConnectorMode(other.mode)
+      ) {
         continue;
       }
 

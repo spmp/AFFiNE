@@ -18,6 +18,9 @@ const IcomMap = {
   [ConnectorMode.Orthogonal]: ConnectorEIcon(),
   [ConnectorMode.Curve]: ConnectorCIcon(),
   [ConnectorMode.Rounded]: ConnectorRIcon(),
+  // E6: Arc and Bezier (set in Properties) show the curve icon.
+  [ConnectorMode.Arc]: ConnectorCIcon(),
+  [ConnectorMode.Bezier]: ConnectorCIcon(),
 };
 
 export class EdgelessConnectorToolButton extends QuickToolMixin(

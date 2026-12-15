@@ -349,4 +349,57 @@ test.describe('connector drags', () => {
     expect(undone.source.id).toBe(a);
     expect(undone.target.id).toBe(b);
   });
+
+  // E6 (2026-12-14): Arc and Bezier connectors are fine polylines: clicking
+  // on the curve selects them and they follow their shapes.
+  test('an Arc between two shapes is selected by a click on its curve and follows a moved shape', async ({
+    page,
+  }) => {
+    await edgelessCommonSetup(page);
+    const a = await addRect(page, [100, 300, 100, 100]);
+    const b = await addRect(page, [500, 300, 100, 100]);
+    const id = await page.evaluate(
+      ([a, b]) => {
+        const root = document.querySelector('affine-edgeless-root') as any;
+        return root.service.crud.addElement('connector', {
+          mode: 4,
+          arcRadius: 150,
+          source: { id: a, position: [1, 0.5] },
+          target: { id: b, position: [0, 0.5] },
+        }) as string;
+      },
+      [a, b]
+    );
+    await page.waitForTimeout(200);
+    // The arc from [200,350] to [500,350], radius 150: top at [350,200].
+    await page.mouse.click(
+      ...(Object.values(await view(page, 350, 200)) as [number, number])
+    );
+    await page.waitForTimeout(200);
+    const selected = await page.evaluate(() => {
+      const root = document.querySelector('affine-edgeless-root') as any;
+      return root.gfx.selection.selectedIds as string[];
+    });
+    expect(selected).toEqual([id]);
+
+    await page.evaluate(() => {
+      const root = document.querySelector('affine-edgeless-root') as any;
+      root.gfx.selection.set({ elements: [] });
+    });
+    await drag(
+      page,
+      await nodeOf(page, b, [0.5, 0.5]),
+      await view(page, 550, 450)
+    );
+    const mid = await page.evaluate(id => {
+      const root = document.querySelector('affine-edgeless-root') as any;
+      return root.gfx
+        .getElementById(id)
+        .getPointByOffsetDistance(0.5) as number[];
+    }, id);
+    const [list] = await connectors(page);
+    expect(list.target.id).toBe(b);
+    // The ends are now [200,350] and [500,450]; the arc's middle moved.
+    expect(Math.hypot(mid[0] - 350, mid[1] - 200)).toBeGreaterThan(20);
+  });
 });
