@@ -395,16 +395,20 @@ export class ExportManager {
     if (!viewportElement) return;
     const containerComputedStyle = window.getComputedStyle(viewportElement);
 
+    // The fill colour comes from the first rendered note's children
+    // container. With no note rendered (none in view, or the canvas has
+    // none) this used to give up silently, so a frame could not be exported
+    // as PNG; fall back to the editor's background colour.
     const container = rootComponent.querySelector(
       '.affine-block-children-container'
     );
+    const fillStyle = container
+      ? window.getComputedStyle(container).backgroundColor
+      : containerComputedStyle
+          .getPropertyValue('--affine-background-primary-color')
+          .trim() || '#ffffff';
 
-    if (!container) return;
-
-    const { ctx, canvas } = this._createCanvas(
-      bound,
-      window.getComputedStyle(container).backgroundColor
-    );
+    const { ctx, canvas } = this._createCanvas(bound, fillStyle);
 
     if (edgelessBackground) {
       await this._drawEdgelessBackground(ctx, {
@@ -413,8 +417,9 @@ export class ExportManager {
         ),
         size: getBgGridGap(
           edgelessBackground.zoom,
-          this.editorHost.std.get(EditPropsStore).getStorage('edgelessGridSize') ??
-            20
+          this.editorHost.std
+            .get(EditPropsStore)
+            .getStorage('edgelessGridSize') ?? 20
         ),
         gridColor: containerComputedStyle.getPropertyValue(
           '--affine-edgeless-grid-color'
