@@ -222,9 +222,16 @@ async function renderFrameToCanvas(
   elements: GfxModel[]
 ) {
   const gfx = std.getOptional(GfxControllerIdentifier);
-  if (!gfx) return null;
+  if (!gfx) {
+    console.warn('[frame png] no gfx controller');
+    return null;
+  }
   const surfaceBlock = gfx.surfaceComponent as SurfaceBlockComponent | null;
   if (!surfaceBlock || !(surfaceBlock.renderer instanceof CanvasRenderer)) {
+    console.warn(
+      '[frame png] no canvas renderer:',
+      surfaceBlock ? surfaceBlock.renderer?.constructor?.name : 'no surface'
+    );
     return null;
   }
 
@@ -400,6 +407,10 @@ export async function buildFramePngPayload(
   const frameManager = activeStd.getOptional(EdgelessFrameManagerIdentifier);
   const renderFrame = resolveFrameInStd(activeStd, frame) ?? frame;
   if (!frameManager || !renderFrame) {
+    console.warn('[frame png] no frame manager or frame', {
+      frameManager: !!frameManager,
+      frame: !!renderFrame,
+    });
     return null;
   }
   const elements = getFrameElements(frameManager, renderFrame);
@@ -411,6 +422,7 @@ export async function buildFramePngPayload(
   );
   const canvas = await renderFrameToCanvas(activeStd, renderFrame, elements);
   if (!canvas) {
+    console.warn('[frame png] the frame did not render to a canvas');
     return null;
   }
 
@@ -423,6 +435,10 @@ export async function buildFramePngPayload(
     exportCanvas.toBlob(resolve, 'image/png')
   );
   if (!blob) {
+    console.warn('[frame png] canvas.toBlob gave no image', {
+      width: exportCanvas.width,
+      height: exportCanvas.height,
+    });
     return null;
   }
 
